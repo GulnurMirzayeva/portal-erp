@@ -55,6 +55,12 @@ class PermissionSeeder extends Seeder
             'worker-types.edit',
             'worker-types.delete',
 
+            // İş Vaxtı və Smen Tipləri
+            'worker-time-types.view',
+            'worker-time-types.create',
+            'worker-time-types.edit',
+            'worker-time-types.delete',
+
             // Davamiyyət (QR)
             'attendance.view',
             'attendance.export',

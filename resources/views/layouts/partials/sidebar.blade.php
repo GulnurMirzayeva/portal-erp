@@ -200,9 +200,9 @@
             @endif
 
             {{-- HR / İşçilər Modulu --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('employees.view'))
+            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('employees.view'))
             @php
-                $isHrActive = request()->routeIs('worker-types.*') || request()->routeIs('employees.*');
+                $isHrActive = request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*') || request()->routeIs('employees.*');
             @endphp
             <li class="{{ $isHrActive ? 'mm-active' : '' }}">
                 <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isHrActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHr" title="HR / İşçilər">
@@ -226,6 +226,11 @@
                     <li>
                         <a href="{{ route('worker-types.index') }}" class="{{ request()->routeIs('worker-types.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> İşçi Tipləri & Bonuslar
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('worker-time-types.index') }}" class="{{ request()->routeIs('worker-time-types.*') ? 'active' : '' }}">
+                            <span class="sub-bullet"></span> İş Vaxtı & Smen Tipləri
                         </a>
                     </li>
                 </ul>

@@ -44,11 +44,12 @@ class RoleSeeder extends Seeder
         $crmRole = Role::firstOrCreate(['name' => 'CRM', 'guard_name' => 'web']);
         $crmRole->syncPermissions($crmPermissions);
 
-        // 5. HR: Davamiyyət (QR), İşçilər və İşçi Tiplərinə baxış
+        // 5. HR: Davamiyyət (QR), İşçilər, İşçi Tipləri və İş Vaxtı Tiplərinə baxış
         $hrPermissions = Permission::where(function ($q) {
             $q->where('name', 'attendance.view')
               ->orWhere('name', 'attendance.export')
               ->orWhere('name', 'worker-types.view')
+              ->orWhere('name', 'worker-time-types.view')
               ->orWhere('name', 'employees.view');
         })->get();
         $hrRole = Role::firstOrCreate(['name' => 'HR', 'guard_name' => 'web']);

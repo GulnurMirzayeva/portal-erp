@@ -36,6 +36,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\WorkerTimeTypeController;
 use App\Http\Controllers\WorkerTypeController;
 use App\Services\PortalWebsiteService;
 
@@ -176,6 +177,31 @@ Route::middleware('auth')->group(function () {
             ->name('toggle');
         Route::delete('/{workerType}', [WorkerTypeController::class, 'destroy'])
             ->middleware('role_or_permission:Admin|worker-types.delete')
+            ->name('destroy');
+    });
+
+    // HR & İşçilər: İş Vaxtı və Smen Tipləri (Work Time Types)
+    Route::prefix('hr/worker-time-types')->name('worker-time-types.')->group(function () {
+        Route::get('/', [WorkerTimeTypeController::class, 'index'])
+            ->middleware('role_or_permission:Admin|Director|HR|worker-time-types.view')
+            ->name('index');
+        Route::get('/create', [WorkerTimeTypeController::class, 'create'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.create')
+            ->name('create');
+        Route::post('/', [WorkerTimeTypeController::class, 'store'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.create')
+            ->name('store');
+        Route::get('/{workerTimeType}/edit', [WorkerTimeTypeController::class, 'edit'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.edit')
+            ->name('edit');
+        Route::put('/{workerTimeType}', [WorkerTimeTypeController::class, 'update'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.edit')
+            ->name('update');
+        Route::patch('/{workerTimeType}/toggle', [WorkerTimeTypeController::class, 'toggleStatus'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.edit')
+            ->name('toggle');
+        Route::delete('/{workerTimeType}', [WorkerTimeTypeController::class, 'destroy'])
+            ->middleware('role_or_permission:Admin|HR|worker-time-types.delete')
             ->name('destroy');
     });
 
