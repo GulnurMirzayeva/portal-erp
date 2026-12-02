@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\WorkerTimeType;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class WorkerTimeTypeService
@@ -65,5 +67,31 @@ class WorkerTimeTypeService
             return $t->attendance_branch_id === null
                 && in_array(mb_strtolower(trim($t->name)), $branchSpecificNames, true);
         })->values();
+    }
+
+    /**
+     * Verilmiş tarixin PortalWebsite (holiday_days) üzrə bayram günü olub-olmadığını yoxlayır.
+     */
+    public function isHoliday(Carbon $date): bool
+    {
+        $dateStr = $date->toDateString();
+
+        try {
+            return DB::connection('portal_website')
+                ->table('holiday_days')
+                ->where(function ($q) use ($dateStr) {
+                    $q->where(function ($single) use ($dateStr) {
+                        $single->whereNull('end_date')
+                            ->whereDate('start_date', $dateStr);
+                    })->orWhere(function ($range) use ($dateStr) {
+                        $range->whereNotNull('end_date')
+                            ->whereDate('start_date', '<=', $dateStr)
+                            ->whereDate('end_date', '>=', $dateStr);
+                    });
+                })
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 }

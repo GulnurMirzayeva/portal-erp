@@ -671,15 +671,27 @@
                                 </td>
                                 <td>
                                     @if($type->has_time)
-                                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                            <span class="time-range-pill">
-                                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                                {{ $type->time_range }}
-                                            </span>
-                                            @if($type->duration_label)
-                                                <span style="font-size: 11.5px; color: #64748b; font-weight: 600;">
-                                                    ({{ $type->duration_label }}@if($type->isOvernightShift()), gecə @endif)
+                                        <div style="display: flex; flex-direction: column; gap: 4px;">
+                                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                                <span class="time-range-pill">
+                                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                                    {{ $type->time_range }}
                                                 </span>
+                                                @if($type->duration_label)
+                                                    <span style="font-size: 11.5px; color: #64748b; font-weight: 600;">
+                                                        ({{ $type->duration_label }}@if($type->isOvernightShift()), gecə @endif)
+                                                    </span>
+                                                @endif
+                                            </div>
+                                            @if($type->weekend_time_range)
+                                                <div style="font-size: 11.5px; color: #1d4ed8; font-weight: 600;">
+                                                    Həftəsonu: {{ $type->weekend_time_range }}
+                                                </div>
+                                            @endif
+                                            @if($type->holiday_time_range)
+                                                <div style="font-size: 11.5px; color: #b45309; font-weight: 600;">
+                                                    Bayram: {{ $type->holiday_time_range }}
+                                                </div>
                                             @endif
                                         </div>
                                     @else

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\WorkerTimeTypeService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +23,10 @@ class WorkerTimeType extends Model
         'has_time',
         'start_time',
         'end_time',
+        'weekend_start_time',
+        'weekend_end_time',
+        'holiday_start_time',
+        'holiday_end_time',
         'grace_period_minutes',
         'is_working_day',
         'is_paid',
@@ -108,6 +114,68 @@ class WorkerTimeType extends Model
         }
 
         return "{$this->start_time} – {$this->end_time}";
+    }
+
+    public function getWeekendTimeRangeAttribute(): ?string
+    {
+        if (!$this->has_time || !$this->weekend_start_time || !$this->weekend_end_time) {
+            return null;
+        }
+
+        return "{$this->weekend_start_time} – {$this->weekend_end_time}";
+    }
+
+    public function getHolidayTimeRangeAttribute(): ?string
+    {
+        if (!$this->has_time || !$this->holiday_start_time || !$this->holiday_end_time) {
+            return null;
+        }
+
+        return "{$this->holiday_start_time} – {$this->holiday_end_time}";
+    }
+
+    /**
+     * Verilmiş tarix üçün keçərli başlama/bitmə saatını qaytarır.
+     * Prioritet: Bayram (PortalWebsite holiday_days) -> Həftəsonu -> Həftəiçi.
+     */
+    public function resolveScheduleForDate(Carbon $date, ?bool $isHoliday = null): ?array
+    {
+        if (!$this->has_time || !$this->start_time || !$this->end_time) {
+            return null;
+        }
+
+        $holiday = $isHoliday ?? app(WorkerTimeTypeService::class)->isHoliday($date);
+
+        if ($holiday) {
+            if ($this->holiday_start_time && $this->holiday_end_time) {
+                return [
+                    'start_time' => $this->holiday_start_time,
+                    'end_time' => $this->holiday_end_time,
+                    'source' => 'holiday',
+                ];
+            }
+            if ($this->weekend_start_time && $this->weekend_end_time) {
+                return [
+                    'start_time' => $this->weekend_start_time,
+                    'end_time' => $this->weekend_end_time,
+                    'source' => 'holiday_weekend_fallback',
+                ];
+            }
+        }
+
+        if ($date->isWeekend() && $this->weekend_start_time && $this->weekend_end_time) {
+            return [
+                'start_time' => $this->weekend_start_time,
+                'end_time' => $this->weekend_end_time,
+                'source' => 'weekend',
+            ];
+        }
+
+        return [
+            'start_time' => $this->start_time,
+            'end_time' => $this->end_time,
+            'source' => 'weekday',
+        ];
     }
 
     /**

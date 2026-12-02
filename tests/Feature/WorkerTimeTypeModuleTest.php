@@ -6,6 +6,7 @@ use App\Models\AttendanceBranch;
 use App\Models\User;
 use App\Models\WorkerTimeType;
 use App\Services\WorkerTimeTypeService;
+use Carbon\Carbon;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -300,5 +301,56 @@ class WorkerTimeTypeModuleTest extends TestCase
                 'sort_order' => '10',
             ])
             ->assertForbidden();
+    }
+
+    public function test_weekend_and_holiday_schedule_resolution_and_validation(): void
+    {
+        $admin = $this->createUserWithRole('Admin');
+
+        // Yalnız weekend_start_time göndərilibsə, weekend_end_time tələb olunmalıdır
+        $this->actingAs($admin)->post(route('worker-time-types.store'), [
+            'name' => 'Full',
+            'short_code' => 'Full',
+            'has_time' => '1',
+            'start_time' => '14:00',
+            'end_time' => '23:00',
+            'weekend_start_time' => '10:00',
+            'weekend_end_time' => '',
+            'sort_order' => '10',
+        ])->assertSessionHasErrors(['weekend_end_time']);
+
+        // Həftəiçi + Həftəsonu + Bayram saatlı tip
+        $this->actingAs($admin)->post(route('worker-time-types.store'), [
+            'name' => 'Full',
+            'short_code' => 'Full',
+            'has_time' => '1',
+            'start_time' => '14:00',
+            'end_time' => '23:00',
+            'weekend_start_time' => '10:00',
+            'weekend_end_time' => '23:30',
+            'holiday_start_time' => '11:00',
+            'holiday_end_time' => '23:30',
+            'sort_order' => '10',
+            'is_active' => '1',
+        ])->assertRedirect(route('worker-time-types.index'));
+
+        $full = WorkerTimeType::where('name', 'Full')->firstOrFail();
+
+        $weekday = Carbon::parse('2026-12-02'); // Çərşənbə
+        $weekend = Carbon::parse('2026-12-05'); // Şənbə
+
+        $this->assertSame('14:00', $full->resolveScheduleForDate($weekday, false)['start_time']);
+        $this->assertSame('weekday', $full->resolveScheduleForDate($weekday, false)['source']);
+
+        $this->assertSame('10:00', $full->resolveScheduleForDate($weekend, false)['start_time']);
+        $this->assertSame('weekend', $full->resolveScheduleForDate($weekend, false)['source']);
+
+        $this->assertSame('11:00', $full->resolveScheduleForDate($weekday, true)['start_time']);
+        $this->assertSame('holiday', $full->resolveScheduleForDate($weekday, true)['source']);
+
+        // Bayram saatı boş olarsa, bayram günündə həftəsonu saatına düşməlidir
+        $full->update(['holiday_start_time' => null, 'holiday_end_time' => null]);
+        $this->assertSame('10:00', $full->resolveScheduleForDate($weekday, true)['start_time']);
+        $this->assertSame('holiday_weekend_fallback', $full->resolveScheduleForDate($weekday, true)['source']);
     }
 }

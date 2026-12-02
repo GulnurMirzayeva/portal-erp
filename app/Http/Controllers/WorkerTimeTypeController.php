@@ -204,10 +204,18 @@ class WorkerTimeTypeController extends Controller
         if ($hasTime) {
             $rules['start_time'] = ['required', 'date_format:H:i'];
             $rules['end_time'] = ['required', 'date_format:H:i', 'different:start_time'];
+            $rules['weekend_start_time'] = ['nullable', 'required_with:weekend_end_time', 'date_format:H:i'];
+            $rules['weekend_end_time'] = ['nullable', 'required_with:weekend_start_time', 'date_format:H:i', 'different:weekend_start_time'];
+            $rules['holiday_start_time'] = ['nullable', 'required_with:holiday_end_time', 'date_format:H:i'];
+            $rules['holiday_end_time'] = ['nullable', 'required_with:holiday_start_time', 'date_format:H:i', 'different:holiday_start_time'];
             $rules['grace_period_minutes'] = ['nullable', 'integer', 'min:0', 'max:240'];
         } else {
             $rules['start_time'] = ['nullable'];
             $rules['end_time'] = ['nullable'];
+            $rules['weekend_start_time'] = ['nullable'];
+            $rules['weekend_end_time'] = ['nullable'];
+            $rules['holiday_start_time'] = ['nullable'];
+            $rules['holiday_end_time'] = ['nullable'];
             $rules['grace_period_minutes'] = ['nullable'];
         }
 
@@ -221,6 +229,12 @@ class WorkerTimeTypeController extends Controller
             'end_time.required' => 'Saatlı tip seçildiyi üçün bitmə saatı daxil edilməlidir.',
             'end_time.date_format' => 'Bitmə saatı HH:MM formatında olmalıdır (məs: 19:00).',
             'end_time.different' => 'Bitmə saatı başlama saatı ilə eyni ola bilməz.',
+            'weekend_start_time.required_with' => 'Həftəsonu bitmə saatı daxil edilibsə, başlama saatı da yazılmalıdır.',
+            'weekend_end_time.required_with' => 'Həftəsonu başlama saatı daxil edilibsə, bitmə saatı da yazılmalıdır.',
+            'weekend_end_time.different' => 'Həftəsonu bitmə saatı başlama saatı ilə eyni ola bilməz.',
+            'holiday_start_time.required_with' => 'Bayram bitmə saatı daxil edilibsə, başlama saatı da yazılmalıdır.',
+            'holiday_end_time.required_with' => 'Bayram başlama saatı daxil edilibsə, bitmə saatı da yazılmalıdır.',
+            'holiday_end_time.different' => 'Bayram bitmə saatı başlama saatı ilə eyni ola bilməz.',
             'grace_period_minutes.integer' => 'Bağışlama vaxtı tam rəqəm (dəqiqə) olmalıdır.',
             'grace_period_minutes.min' => 'Bağışlama vaxtı 0-dan kiçik ola bilməz.',
             'grace_period_minutes.max' => 'Bağışlama vaxtı 240 dəqiqədən böyük ola bilməz.',
@@ -235,6 +249,10 @@ class WorkerTimeTypeController extends Controller
             'has_time' => $hasTime,
             'start_time' => $hasTime ? $validated['start_time'] : null,
             'end_time' => $hasTime ? $validated['end_time'] : null,
+            'weekend_start_time' => $hasTime ? (($validated['weekend_start_time'] ?? null) ?: null) : null,
+            'weekend_end_time' => $hasTime ? (($validated['weekend_end_time'] ?? null) ?: null) : null,
+            'holiday_start_time' => $hasTime ? (($validated['holiday_start_time'] ?? null) ?: null) : null,
+            'holiday_end_time' => $hasTime ? (($validated['holiday_end_time'] ?? null) ?: null) : null,
             'grace_period_minutes' => $hasTime
                 ? (isset($validated['grace_period_minutes']) && $validated['grace_period_minutes'] !== ''
                     ? (int) $validated['grace_period_minutes']

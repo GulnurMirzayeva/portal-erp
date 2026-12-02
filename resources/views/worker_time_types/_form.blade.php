@@ -458,13 +458,13 @@
     <div id="timedFieldsBox" style="{{ $isTimed ? '' : 'display: none;' }}">
         <div class="form-grid-3">
             <div class="form-field-group">
-                <label class="att-field-label" for="inputStartTime">Başlama Saatı <span class="req">*</span></label>
+                <label class="att-field-label" for="inputStartTime">Həftəiçi Başlama (B.e – Cümə) <span class="req">*</span></label>
                 <input type="time" id="inputStartTime" name="start_time" value="{{ old('start_time', $timeType->start_time ?: '10:00') }}" class="att-input">
                 @error('start_time') <div class="field-error">{{ $message }}</div> @enderror
             </div>
 
             <div class="form-field-group">
-                <label class="att-field-label" for="inputEndTime">Bitmə Saatı <span class="req">*</span></label>
+                <label class="att-field-label" for="inputEndTime">Həftəiçi Bitmə <span class="req">*</span></label>
                 <input type="time" id="inputEndTime" name="end_time" value="{{ old('end_time', $timeType->end_time ?: '19:00') }}" class="att-input">
                 <div class="field-hint">Gecəyarısını keçən smenlər də dəstəklənir (məs: 22:00 – 06:00).</div>
                 @error('end_time') <div class="field-error">{{ $message }}</div> @enderror
@@ -480,6 +480,38 @@
         </div>
 
         <div id="durationPreview" class="duration-pill" style="display: none;"></div>
+
+        <div class="form-grid-2" style="margin-top: 16px; padding-top: 16px; border-top: 1px dashed #e2e8f0;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px;">
+                <div class="att-field-label" style="margin-bottom: 8px; color: #1d4ed8;">Həftəsonu Saatı (Şənbə – Bazar · İxtiyari)</div>
+                <div class="form-grid-2" style="gap: 10px;">
+                    <div class="form-field-group">
+                        <input type="time" name="weekend_start_time" value="{{ old('weekend_start_time', $timeType->weekend_start_time) }}" class="att-input" aria-label="Həftəsonu başlama">
+                        @error('weekend_start_time') <div class="field-error">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="form-field-group">
+                        <input type="time" name="weekend_end_time" value="{{ old('weekend_end_time', $timeType->weekend_end_time) }}" class="att-input" aria-label="Həftəsonu bitmə">
+                        @error('weekend_end_time') <div class="field-error">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="field-hint">Boş buraxsanız, həftəiçi saatı tətbiq olunacaq.</div>
+            </div>
+
+            <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 14px;">
+                <div class="att-field-label" style="margin-bottom: 8px; color: #b45309;">Bayram Günü Saatı (İxtiyari)</div>
+                <div class="form-grid-2" style="gap: 10px;">
+                    <div class="form-field-group">
+                        <input type="time" name="holiday_start_time" value="{{ old('holiday_start_time', $timeType->holiday_start_time) }}" class="att-input" aria-label="Bayram başlama">
+                        @error('holiday_start_time') <div class="field-error">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="form-field-group">
+                        <input type="time" name="holiday_end_time" value="{{ old('holiday_end_time', $timeType->holiday_end_time) }}" class="att-input" aria-label="Bayram bitmə">
+                        @error('holiday_end_time') <div class="field-error">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="field-hint">Bayram günləri saytdan oxunur. Boş qalsa həftəsonu (yoxdursa həftəiçi) saatı işləyir.</div>
+            </div>
+        </div>
     </div>
 
     <div id="untimedNoticeBox" class="untimed-notice" style="{{ !$isTimed ? '' : 'display: none;' }}">
