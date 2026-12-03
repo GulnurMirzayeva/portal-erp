@@ -562,25 +562,33 @@ class AttendanceService
                     $branch->update($updates);
                 }
             }
-
-            // 3. ERP-nin öz vahid işçi kartotekasından (employees) aktiv işçiləri sinxronlaşdırırıq
-            $activeEmployees = \App\Models\Employee::where('status', 'active')->get();
-            $activeEmployeeIds = $activeEmployees->pluck('id')->all();
-            $employeeService = app(\App\Services\EmployeeService::class);
-
-            foreach ($activeEmployees as $emp) {
-                $employeeService->syncToAttendanceWorker($emp);
-                $workersCount++;
-            }
-
-            // 4. ERP-də aktiv olmayan (dismissed/inactive) işçiləri AttendanceWorker-də də deaktiv edirik
-            $deactivatedCount = AttendanceWorker::whereNotNull('portal_worker_id')
-                ->whereNotIn('portal_worker_id', $activeEmployeeIds)
-                ->where('is_active', true)
-                ->update(['is_active' => false]);
         } catch (\Exception $e) {
             $dbError = $e->getMessage();
             Log::warning("PortalWebsite DB sync xətası (API məlumatları saxlanıldı): " . $dbError);
+        }
+
+        // 3. ERP-nin öz vahid işçi kartotekasından (employees) aktiv işçiləri sinxronlaşdırırıq
+        // (PortalWebsite DB bağlantısından asılı olmadan həmişə icra olunur)
+        $deactivatedCount = 0;
+        $activeEmployees = \App\Models\Employee::where('status', 'active')->get();
+        $activePortalWorkerIds = $activeEmployees
+            ->map(fn ($e) => $e->portal_worker_id ?: $e->id)
+            ->unique()
+            ->values()
+            ->all();
+        $employeeService = app(\App\Services\EmployeeService::class);
+
+        foreach ($activeEmployees as $emp) {
+            $employeeService->syncToAttendanceWorker($emp);
+            $workersCount++;
+        }
+
+        // 4. ERP-də aktiv olmayan (dismissed/inactive) işçiləri AttendanceWorker-də də deaktiv edirik
+        if (!empty($activePortalWorkerIds)) {
+            $deactivatedCount = AttendanceWorker::whereNotNull('portal_worker_id')
+                ->whereNotIn('portal_worker_id', $activePortalWorkerIds)
+                ->where('is_active', true)
+                ->update(['is_active' => false]);
         }
 
         $totalBranches = AttendanceBranch::count();

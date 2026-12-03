@@ -199,9 +199,12 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            max-height: 380px;
-            overflow-y: auto;
             padding-right: 4px;
+        }
+
+        #allWorkersList {
+            max-height: 460px;
+            overflow-y: auto;
         }
 
         .workers-grid::-webkit-scrollbar {
@@ -222,6 +225,7 @@
             justify-content: space-between;
             cursor: pointer;
             transition: all 0.2s ease;
+            flex-shrink: 0;
         }
 
         .worker-card:hover {

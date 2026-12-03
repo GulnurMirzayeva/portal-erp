@@ -131,12 +131,13 @@ class EmployeeService
                 'created_by_user_id' => $createdByUserId,
             ]);
 
-            // QR AttendanceWorker cədvəli ilə sinxronlaşdırırıq
-            $this->syncToAttendanceWorker($employee);
-
             if (empty($employee->portal_worker_id)) {
                 $employee->updateQuietly(['portal_worker_id' => $employee->id]);
+                $employee->portal_worker_id = $employee->id;
             }
+
+            // QR AttendanceWorker cədvəli ilə sinxronlaşdırırıq
+            $this->syncToAttendanceWorker($employee);
 
             return $employee;
         });
@@ -218,12 +219,13 @@ class EmployeeService
                 ]);
             }
 
-            // QR AttendanceWorker cədvəli ilə sinxronlaşdırırıq
-            $this->syncToAttendanceWorker($employee);
-
             if (empty($employee->portal_worker_id)) {
                 $employee->updateQuietly(['portal_worker_id' => $employee->id]);
+                $employee->portal_worker_id = $employee->id;
             }
+
+            // QR AttendanceWorker cədvəli ilə sinxronlaşdırırıq
+            $this->syncToAttendanceWorker($employee);
 
             return $employee;
         });
@@ -238,13 +240,10 @@ class EmployeeService
             $employee->update(['status' => 'dismissed']);
             $deleted = $employee->delete();
 
-            // QR işçi cədvəlini də deaktiv edirik
-            if ($employee->phone || $employee->portal_worker_id) {
-                AttendanceWorker::where(function ($q) use ($employee) {
-                    if ($employee->phone) $q->where('phone', $employee->phone);
-                    if ($employee->portal_worker_id) $q->orWhere('portal_worker_id', $employee->portal_worker_id);
-                })->update(['is_active' => false]);
-            }
+            // QR işçi cədvəlini yalnız unikal worker ID (portal_worker_id) üzrə deaktiv edirik
+            $portalWorkerId = $employee->portal_worker_id ?: $employee->id;
+            AttendanceWorker::where('portal_worker_id', $portalWorkerId)
+                ->update(['is_active' => false]);
 
             return (bool) $deleted;
         });
@@ -342,7 +341,7 @@ class EmployeeService
     }
 
     /**
-     * QR AttendanceWorker cədvəlini bu işçi ilə tam sinxron saxlayır.
+     * QR AttendanceWorker cədvəlini bu işçi ilə tam sinxron saxlayır (yalnız unikal worker ID üzrə).
      */
     public function syncToAttendanceWorker(Employee $employee): ?AttendanceWorker
     {
@@ -350,11 +349,13 @@ class EmployeeService
 
         $portalWorkerId = $employee->portal_worker_id ?: $employee->id;
 
-        $attWorker = AttendanceWorker::where('portal_worker_id', $portalWorkerId)->first();
-
-        if (!$attWorker && $employee->phone) {
-            $attWorker = AttendanceWorker::where('phone', $employee->phone)->first();
+        if (empty($employee->portal_worker_id)) {
+            $employee->updateQuietly(['portal_worker_id' => $portalWorkerId]);
+            $employee->portal_worker_id = $portalWorkerId;
         }
+
+        // Yalnız portal_worker_id ilə axtarırıq ki, eyni telefon nömrəli işçilər bir-birini əzməsin
+        $attWorker = AttendanceWorker::where('portal_worker_id', $portalWorkerId)->first();
 
         $attributes = [
             'portal_worker_id' => $portalWorkerId,
@@ -363,7 +364,7 @@ class EmployeeService
             'pin_code' => $employee->pin_code ?: '1234',
             'attendance_branch_id' => $primaryBranch?->id,
             'portal_branch_id' => $primaryBranch?->portal_branch_id,
-            'registered_device_uuid' => $employee->registered_device_uuid,
+            'registered_device_uuid' => $employee->registered_device_uuid ?: $attWorker?->registered_device_uuid,
             'is_active' => ($employee->status === 'active'),
         ];
 
@@ -404,9 +405,6 @@ class EmployeeService
                 $emp = null;
                 if ($aw->portal_worker_id) {
                     $emp = Employee::where('portal_worker_id', $aw->portal_worker_id)->first();
-                }
-                if (!$emp && $aw->phone) {
-                    $emp = Employee::where('phone', $aw->phone)->first();
                 }
 
                 $parsedNames = $this->parseFirstAndLastName($aw->name);
@@ -542,9 +540,6 @@ class EmployeeService
             $emp = null;
             if ($aw->portal_worker_id) {
                 $emp = Employee::where('portal_worker_id', $aw->portal_worker_id)->first();
-            }
-            if (!$emp && $aw->phone) {
-                $emp = Employee::where('phone', $aw->phone)->first();
             }
 
             if (!$emp) {

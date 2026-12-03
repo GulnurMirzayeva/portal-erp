@@ -160,20 +160,17 @@ class Employee extends Model
     }
 
     /**
-     * İşçinin hal-hazırda açıq olan QR giriş logunu qaytarır (AttendanceWorker və ya cihaz vasitəsilə)
+     * İşçinin hal-hazırda açıq olan QR giriş logunu qaytarır (yalnız unikal worker ID üzrə)
      */
     public function currentCheckInLog(): ?AttendanceLog
     {
-        if (empty($this->registered_device_uuid) && empty($this->phone)) {
-            return null;
-        }
+        $portalWorkerId = $this->portal_worker_id ?: $this->id;
 
-        // AttendanceWorker ilə əlaqəli son logu tapırıq
-        $attWorker = AttendanceWorker::where(function ($q) {
-            if ($this->phone) $q->where('phone', $this->phone);
-            if ($this->registered_device_uuid) $q->orWhere('registered_device_uuid', $this->registered_device_uuid);
-            if ($this->portal_worker_id) $q->orWhere('portal_worker_id', $this->portal_worker_id);
-        })->first();
+        $attWorker = AttendanceWorker::where('portal_worker_id', $portalWorkerId)->first();
+
+        if (!$attWorker && !empty($this->registered_device_uuid)) {
+            $attWorker = AttendanceWorker::where('registered_device_uuid', $this->registered_device_uuid)->first();
+        }
 
         return $attWorker?->currentCheckInLog();
     }
