@@ -290,4 +290,73 @@ class EmployeeWorkHoursAnalyticsTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_unclosed_previous_day_session_expires_at_7am_and_corrupted_28h_checkout_is_ignored(): void
+    {
+        $branch = AttendanceBranch::create([
+            'name' => '5 Mərtəbə Filialı',
+            'slug' => '5-mertebe',
+            'qr_token' => 'tok-5m-exp',
+            'is_active' => true,
+        ]);
+
+        $emp = Employee::create([
+            'first_name' => 'Gecə',
+            'last_name' => 'İşçisi',
+            'full_name' => 'Gecə İşçisi',
+            'status' => 'active',
+        ]);
+        $emp->update(['portal_worker_id' => $emp->id]);
+
+        $attWorker = AttendanceWorker::create([
+            'portal_worker_id' => $emp->id,
+            'attendance_branch_id' => $branch->id,
+            'name' => $emp->full_name,
+            'pin_code' => '1234',
+            'is_active' => true,
+        ]);
+
+        // 04.12 saat 14:06 giriş edib, çıxış vurmayıb
+        AttendanceLog::create([
+            'worker_id' => $attWorker->id,
+            'worker_name' => $emp->full_name,
+            'branch_id' => $branch->id,
+            'branch_name' => $branch->name,
+            'date' => '2026-12-04',
+            'type' => 'check_in',
+            'scanned_at' => '2026-12-04 14:06:00',
+            'status' => 'success',
+        ]);
+
+        // Gecə 02:30-da (07:00-dan əvvəl) sessiya hələ açıq olmalıdır (gecə çıxışı üçün)
+        Carbon::setTestNow(Carbon::create(2026, 12, 5, 2, 30, 0));
+        $this->assertNotNull($attWorker->currentCheckInLog());
+
+        // Növbəti gün saat 09:00-da (07:00-dan sonra) dünənki açıq giriş bitmiş sayılmalıdır -> yeni Giriş açılır
+        Carbon::setTestNow(Carbon::create(2026, 12, 5, 9, 0, 0));
+        $this->assertNull($attWorker->currentCheckInLog());
+
+        // Köhnə bazada artıq düşmüş 28 saat 48 dəqiqəlik yanlış çıxış qeydi hesabatı pozmamalıdır
+        AttendanceLog::create([
+            'worker_id' => $attWorker->id,
+            'worker_name' => $emp->full_name,
+            'branch_id' => $branch->id,
+            'branch_name' => $branch->name,
+            'date' => '2026-12-04',
+            'type' => 'check_out',
+            'scanned_at' => '2026-12-05 18:55:00',
+            'status' => 'success',
+        ]);
+
+        Carbon::setTestNow(Carbon::create(2026, 12, 5, 19, 30, 0));
+        $report = app(EmployeeWorkHoursService::class)->buildMonthlyReport($emp, '2026-12');
+
+        $row04 = collect($report['daily_rows'])->firstWhere('date', '2026-12-04');
+        $this->assertNotNull($row04);
+        $this->assertTrue($row04['missing_checkout']);
+        $this->assertSame(0, $row04['worked_minutes']);
+        $this->assertSame(0, $report['actual']['total_minutes']);
+
+        Carbon::setTestNow();
+    }
 }

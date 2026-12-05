@@ -545,14 +545,15 @@ class AttendanceService
         }
 
         // 6. UĞURLU QEYDİYYAT!
-        // Gecəyarısını keçən çıxış / fasilə (məs: 5-i girib 6-sı 02:01-də çıxırsa) giriş gününün tarixinə yazılır
+        // Gecəyarısını keçən çıxış / fasilə (məs: 5-i girib 6-sı 02:01-də çıxırsa, 07:00-a qədər) giriş gününün tarixinə yazılır
         $logDate = $today;
         if (
             in_array($actionType, ['check_out', 'break_out', 'break_in'], true)
             && $currentCheckIn
             && $currentCheckIn->date
             && $currentCheckIn->scanned_at
-            && $now->diffInHours($currentCheckIn->scanned_at) <= 24
+            && $currentCheckIn->scanned_at->diffInMinutes($now) <= AttendanceWorker::MAX_SESSION_HOURS * 60
+            && ($currentCheckIn->date->toDateString() === $today || $now->hour < AttendanceWorker::OVERNIGHT_CUTOFF_HOUR)
         ) {
             $logDate = $currentCheckIn->date->toDateString();
         }

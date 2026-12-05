@@ -87,18 +87,22 @@ class AttendanceWorker extends Model
             ->first();
     }
 
+    public const MAX_SESSION_HOURS = 18;
+    public const OVERNIGHT_CUTOFF_HOUR = 7;
+
     /**
      * İşçi hazırda qısa müddətlik fasilədədirmi?
      */
     public function isOnBreak(): bool
     {
         $lastLog = $this->lastSuccessLog();
-        return $lastLog && $lastLog->type === 'break_out';
+        return $lastLog && $lastLog->type === 'break_out' && $this->currentCheckInLog() !== null;
     }
 
     /**
      * İşçinin hal-hazırda açıq olan (tam çıxış edilməmiş) giriş logunu qaytarır.
-     * Qısa fasilə (break_out / break_in) aktiv olduqda belə ilkin check_in logunu qaytarır.
+     * Dünənki bağlanmamış girişlər növbəti gün saat 07:00-dan sonra (və ya 18 saatı keçdikdə)
+     * avtomatik bitmiş sayılır ki, işçi səhər gələndə yenidən "Giriş" edə bilsin.
      */
     public function currentCheckInLog(): ?AttendanceLog
     {
@@ -108,17 +112,33 @@ class AttendanceWorker extends Model
             return null;
         }
 
-        if ($lastLog->type === 'check_in') {
-            return $lastLog;
+        $checkIn = $lastLog->type === 'check_in'
+            ? $lastLog
+            : $this->logs()
+                ->where('status', 'success')
+                ->where('type', 'check_in')
+                ->latest('scanned_at')
+                ->latest('id')
+                ->first();
+
+        if (!$checkIn || !$checkIn->scanned_at) {
+            return null;
         }
 
-        // break_out və ya break_in vəziyyətindədirsə, həmin sessiyanın check_in logunu tapırıq
-        return $this->logs()
-            ->where('status', 'success')
-            ->where('type', 'check_in')
-            ->latest('scanned_at')
-            ->latest('id')
-            ->first();
+        $now = \Carbon\Carbon::now();
+        $checkInDate = $checkIn->date ? $checkIn->date->toDateString() : $checkIn->scanned_at->toDateString();
+        $todayStr = $now->toDateString();
+
+        if ($checkInDate === $todayStr) {
+            return $checkIn;
+        }
+
+        $yesterdayStr = (clone $now)->subDay()->toDateString();
+        $isValidOvernight = $checkInDate === $yesterdayStr
+            && $now->hour < self::OVERNIGHT_CUTOFF_HOUR
+            && $checkIn->scanned_at->diffInMinutes($now) <= self::MAX_SESSION_HOURS * 60;
+
+        return $isValidOvernight ? $checkIn : null;
     }
 
     /**

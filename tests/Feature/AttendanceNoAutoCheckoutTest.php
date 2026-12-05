@@ -70,8 +70,8 @@ class AttendanceNoAutoCheckoutTest extends TestCase
         $this->assertSame('check_in', $checkIn['type']);
         $this->assertSame('check_out', $checkIn['next_action']);
 
-        // Saat 06:00 keçdikdən və ertəsi gün olduqdan sonra belə avtomatik çıxış yazılmamalıdır
-        Carbon::setTestNow(Carbon::create(2026, 11, 11, 15, 0, 0, 'Asia/Baku'));
+        // Saat 06:00 keçdikdən sonra da sistem avtomatik çıxış yazmamalıdır (eyni gün 15:00)
+        Carbon::setTestNow(Carbon::create(2026, 11, 10, 15, 0, 0, 'Asia/Baku'));
 
         $this->assertSame(0, $service->performAutoCheckout());
         $this->artisan('attendance:auto-checkout')->assertSuccessful();

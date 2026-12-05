@@ -162,11 +162,34 @@ class TabelController extends Controller
                     return !$firstCheckIn || $l->scanned_at->lt($firstCheckIn->scanned_at);
                 })->values();
 
-                // Əgər bu gün giriş edib, amma çıxışı növbəti günün gecə 00:00–07:00 saatına düşübsə (köhnə log), bu günə birləşdiririk
-                $checkOuts = $logs->where('type', 'check_out')->values();
+                // Yalnız bu günün girişindən sonra və etibarlı smen müddətində (<= 18 saat, növbəti gün < 07:00) olan çıxışları saxlayırıq
+                $checkOuts = $logs->where('type', 'check_out')->filter(function ($l) use ($firstCheckIn, $dayStr, $nextDayStr) {
+                    if (!$l->scanned_at) {
+                        return false;
+                    }
+                    if (!$firstCheckIn || !$firstCheckIn->scanned_at) {
+                        return true;
+                    }
+                    if (!$l->scanned_at->gt($firstCheckIn->scanned_at)) {
+                        return false;
+                    }
+                    if ($firstCheckIn->scanned_at->diffInMinutes($l->scanned_at) > AttendanceWorker::MAX_SESSION_HOURS * 60) {
+                        return false;
+                    }
+                    $outDate = $l->scanned_at->toDateString();
+                    if ($outDate > $dayStr) {
+                        return $outDate === $nextDayStr && $l->scanned_at->hour < AttendanceWorker::OVERNIGHT_CUTOFF_HOUR;
+                    }
+                    return true;
+                })->values();
                 if ($firstCheckIn && $checkOuts->isEmpty() && $attWorker) {
                     $overnightOut = $nextMorningCheckOuts->get($attWorker->id, collect())->first();
-                    if ($overnightOut) {
+                    if (
+                        $overnightOut
+                        && $overnightOut->scanned_at
+                        && $firstCheckIn->scanned_at
+                        && $firstCheckIn->scanned_at->diffInMinutes($overnightOut->scanned_at) <= AttendanceWorker::MAX_SESSION_HOURS * 60
+                    ) {
                         $logs->push($overnightOut);
                         $checkOuts = collect([$overnightOut]);
                     }

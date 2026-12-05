@@ -121,7 +121,31 @@ class EmployeeWorkHoursService
             $dayLogs = $logsByDate->get($dateStr, collect());
 
             $firstCheckIn = $dayLogs->where('type', 'check_in')->sortBy('scanned_at')->first();
-            $lastCheckOut = $dayLogs->where('type', 'check_out')->sortByDesc('scanned_at')->first();
+            $nextDayStr = (clone $dayCarbon)->addDay()->toDateString();
+
+            // Yalnız bu girişdən SONRA vurulmuş, 18 saatdan az davam edən və növbəti gün 07:00-ı keçməyən çıxışlar etibarlıdır
+            // (Əvvəlki gün çıxışı unudub növbəti gün axşam vurulan 24-28 saatlıq yanlış qeydlər hesabatı pozmur)
+            $lastCheckOut = null;
+            if ($firstCheckIn && $firstCheckIn->scanned_at) {
+                $lastCheckOut = $dayLogs
+                    ->where('type', 'check_out')
+                    ->filter(function (AttendanceLog $out) use ($firstCheckIn, $dateStr, $nextDayStr) {
+                        if (!$out->scanned_at || !$out->scanned_at->gt($firstCheckIn->scanned_at)) {
+                            return false;
+                        }
+                        if ($firstCheckIn->scanned_at->diffInMinutes($out->scanned_at) > AttendanceWorker::MAX_SESSION_HOURS * 60) {
+                            return false;
+                        }
+                        $outDate = $out->scanned_at->toDateString();
+                        if ($outDate > $dateStr) {
+                            return $outDate === $nextDayStr && $out->scanned_at->hour < AttendanceWorker::OVERNIGHT_CUTOFF_HOUR;
+                        }
+                        return true;
+                    })
+                    ->sortByDesc('scanned_at')
+                    ->first();
+            }
+
             $breakInLogs = $dayLogs->where('type', 'break_in');
             $breakOutLogs = $dayLogs->where('type', 'break_out');
 
