@@ -65,6 +65,9 @@ class PermissionSeeder extends Seeder
             'tabel.view',
             'tabel.edit',
 
+            // Şirkət Strukturu (Org Chart)
+            'structure.view',
+
             // Davamiyyət (QR)
             'attendance.view',
             'attendance.export',

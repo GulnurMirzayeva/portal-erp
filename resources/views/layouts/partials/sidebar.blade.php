@@ -200,9 +200,9 @@
             @endif
 
             {{-- HR / İşçilər Modulu --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('employees.view'))
+            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view'))
             @php
-                $isHrActive = request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*') || request()->routeIs('tabel.*') || request()->routeIs('employees.*');
+                $isHrActive = request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*') || request()->routeIs('tabel.*') || request()->routeIs('structure.*') || request()->routeIs('employees.*');
             @endphp
             <li class="{{ $isHrActive ? 'mm-active' : '' }}">
                 <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isHrActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHr" title="HR / İşçilər">
@@ -218,6 +218,11 @@
                     </span>
                 </a>
                 <ul class="sub-menu {{ $isHrActive ? 'show' : '' }}" id="menuHr">
+                    <li>
+                        <a href="{{ route('structure.index') }}" class="{{ request()->routeIs('structure.*') ? 'active' : '' }}">
+                            <span class="sub-bullet"></span> Struktur
+                        </a>
+                    </li>
                     <li>
                         <a href="{{ route('employees.index') }}" class="{{ request()->routeIs('employees.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> İşçilər Siyahısı

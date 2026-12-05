@@ -36,6 +36,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\OrgStructureController;
 use App\Http\Controllers\TabelController;
 use App\Http\Controllers\WorkerTimeTypeController;
 use App\Http\Controllers\WorkerTypeController;
@@ -221,6 +222,11 @@ Route::middleware('auth')->group(function () {
             ->middleware('role_or_permission:Admin|HR|tabel.edit')
             ->name('review-log');
     });
+
+    // HR & İşçilər: Dinamik Şirkət Strukturu (Filiallar, Vəzifələr və Aktiv İşçilər üzərindən canlı)
+    Route::get('/hr/structure', [OrgStructureController::class, 'index'])
+        ->middleware('role_or_permission:Admin|Director|HR|structure.view')
+        ->name('structure.index');
 
     // HR & İşçilər: Vahid İşçi Kartotekası
     Route::prefix('hr/employees')->name('employees.')->group(function () {
