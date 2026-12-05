@@ -135,10 +135,14 @@ class OrgStructureModuleTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Aktiv ofis işçiləri
-        $dirEmp = Employee::create(['first_name' => 'Rəşad', 'last_name' => 'Direktorov', 'full_name' => 'Rəşad Direktorov', 'status' => 'active']);
+        // Aktiv ofis işçiləri (2 nəfər Direktor — hər biri ayrı kartda görünməlidir)
+        $dirEmp = Employee::create(['first_name' => 'Azər', 'last_name' => 'Məmmədov', 'full_name' => 'Azər Məmmədov', 'status' => 'active']);
         $dirEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
         $dirEmp->workerTypes()->attach($directorType->id, ['is_primary' => true]);
+
+        $dirEmp2 = Employee::create(['first_name' => 'Nicat', 'last_name' => 'Əhmədov', 'full_name' => 'Nicat Əhmədov', 'status' => 'active']);
+        $dirEmp2->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $dirEmp2->workerTypes()->attach($directorType->id, ['is_primary' => true]);
 
         $deputyEmp = Employee::create(['first_name' => 'Nihad', 'last_name' => 'Müavinov', 'full_name' => 'Nihad Müavinov', 'status' => 'active']);
         $deputyEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
@@ -168,15 +172,18 @@ class OrgStructureModuleTest extends TestCase
         $dismissedEmp->branches()->attach($activeBranch->id, ['is_primary' => true]);
         $dismissedEmp->workerTypes()->attach($resType->id, ['is_primary' => true]);
 
-        // 1. Bütün qrup baxışı: Direktor -> Direktor Müavini -> Digər vəzifələr; boş Auditor görünməməlidir
+        // 1. Bütün qrup baxışı: Direktorlar (ayrı-ayrı kartlar) -> Direktor Müavini -> Digər vəzifələr; boş Auditor görünməməlidir
         $resp = $this->actingAs($this->hrUser)->get(route('structure.index'));
         $resp->assertOk()
-            ->assertSeeInOrder(['Rəşad Direktorov', 'Nihad Müavinov', 'Röya İsmayılova', 'Aytən Abışova', 'Turanə Muxtarova'])
+            ->assertSeeInOrder(['Azər Məmmədov', 'Nicat Əhmədov', 'Nihad Müavinov', 'Röya İsmayılova', 'Aytən Abışova', 'Turanə Muxtarova'])
             ->assertSee('28 Mall Filialı')
             ->assertDontSee('Auditor')
             ->assertDontSee('vakant')
             ->assertDontSee('Bağlı Filial')
             ->assertDontSee('Köhnə İşçi');
+
+        // Hər 6 aktiv ofis işçisinin öz ayrı kartı olmalıdır (bir kartda birləşməməlidir)
+        $this->assertSame(6, substr_count($resp->getContent(), 'class="org-node org-person-card'));
 
         // Mühasib köməkçisi birbaşa Mühasib kartının uşağı kimi qurulmalıdır
         $officeChart = $resp->viewData('officeChart');

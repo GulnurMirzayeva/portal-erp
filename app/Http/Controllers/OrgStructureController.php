@@ -291,6 +291,7 @@ class OrgStructureController extends Controller
                     }
                     $roleMap[$wt->id] = [
                         'id' => $wt->id,
+                        'worker_type' => $wt,
                         'name' => $wt->name,
                         'title' => $title,
                         'slug' => $wt->slug,

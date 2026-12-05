@@ -227,20 +227,64 @@
         margin-top: -22px;
     }
 
-    /* Role Node Card */
+    /* Role Node Card (1 nəfər = 1 kart) */
+    .org-group-box {
+        position: relative;
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 13px;
+        background: rgba(248, 250, 252, 0.85);
+        padding: 18px 14px 14px;
+    }
+    .org-group-box.is-vertical {
+        padding: 18px 12px 12px;
+    }
+    .org-group-label {
+        position: absolute;
+        top: -10px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #ffffff;
+        padding: 1px 11px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #64748b;
+        white-space: nowrap;
+        border-radius: 999px;
+        border: 1px solid #e2e8f0;
+    }
+    .org-group-cards {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: center;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .org-group-cards.is-vertical {
+        flex-direction: column;
+        gap: 9px;
+    }
     .org-node {
         background: #ffffff;
         border: 1px solid #cbd5e1;
         border-radius: 11px;
-        padding: 12px 15px;
-        min-width: 195px;
-        max-width: 255px;
+        padding: 12px 16px;
+        min-width: 185px;
+        max-width: 245px;
         box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
         transition: all 0.15s;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .org-person-card {
+        cursor: pointer;
     }
     .org-node:hover {
         border-color: #107c41;
         box-shadow: 0 6px 16px rgba(16, 124, 65, 0.09);
+        transform: translateY(-1px);
     }
     .org-node.is-highlight {
         border: 1.5px solid #107c41;
@@ -251,14 +295,14 @@
         box-shadow: 0 0 0 3px rgba(16, 124, 65, 0.22);
     }
     .org-node.search-dim {
-        opacity: 0.26;
+        opacity: 0.24;
     }
     .org-node-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        margin-bottom: 8px;
+        margin-bottom: 2px;
     }
     .org-node-title {
         font-size: 10.5px;
@@ -664,23 +708,23 @@
                     @foreach($branchChart['teams'] as $node)
                         <div class="org-child-wrap">
                             <div class="org-child-stem"></div>
-                            @include('structure._role_node', ['node' => $node, 'highlight' => false])
+                            @include('structure._role_node', ['node' => $node, 'highlight' => false, 'layout' => 'vertical'])
                         </div>
                     @endforeach
 
                     @if($branchChart['unassigned']->isNotEmpty())
                         <div class="org-child-wrap">
                             <div class="org-child-stem"></div>
-                            <div class="org-node"
-                                 data-org-node
-                                 data-search="vəzifəsiz {{ mb_strtolower($branchChart['unassigned']->pluck('full_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">Vəzifəsi təyin edilməmiş</span>
-                                    <span class="org-node-badge">{{ $branchChart['unassigned']->count() }}</span>
-                                </div>
-                                <div class="org-emp-list">
+                            <div class="org-group-box is-vertical">
+                                <div class="org-group-label">Vəzifəsi təyin edilməmiş · {{ $branchChart['unassigned']->count() }}</div>
+                                <div class="org-group-cards is-vertical">
                                     @foreach($branchChart['unassigned'] as $emp)
-                                        <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
+                                        <div class="org-node org-person-card"
+                                             data-org-node
+                                             data-emp-id="{{ $emp->id }}"
+                                             data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+                                             data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
+                                            <div class="org-node-head"><span class="org-node-title">Vəzifəsiz</span></div>
                                             <div class="org-emp-name-row">
                                                 <span class="org-emp-name">{{ $emp->full_name }}</span>
                                                 @if($emp->is_intern)
@@ -760,16 +804,16 @@
                     @if($officeChart['unassigned']->isNotEmpty())
                         <div class="org-child-wrap">
                             <div class="org-child-stem"></div>
-                            <div class="org-node"
-                                 data-org-node
-                                 data-search="ofis əməkdaşları {{ mb_strtolower($officeChart['unassigned']->pluck('full_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">Vəzifəsi təyin edilməmiş</span>
-                                    <span class="org-node-badge">{{ $officeChart['unassigned']->count() }}</span>
-                                </div>
-                                <div class="org-emp-list">
+                            <div class="org-group-box is-vertical">
+                                <div class="org-group-label">Vəzifəsi təyin edilməmiş · {{ $officeChart['unassigned']->count() }}</div>
+                                <div class="org-group-cards is-vertical">
                                     @foreach($officeChart['unassigned'] as $emp)
-                                        <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
+                                        <div class="org-node org-person-card"
+                                             data-org-node
+                                             data-emp-id="{{ $emp->id }}"
+                                             data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+                                             data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
+                                            <div class="org-node-head"><span class="org-node-title">Vəzifəsiz</span></div>
                                             <div class="org-emp-name-row">
                                                 <span class="org-emp-name">{{ $emp->full_name }}</span>
                                                 @if($emp->is_intern)
