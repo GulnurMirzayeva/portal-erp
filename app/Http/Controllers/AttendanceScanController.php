@@ -51,6 +51,8 @@ class AttendanceScanController extends Controller
         $activeShift = $effectiveCheckIn?->timeType;
         $activeSchedule = $activeShift ? $activeShift->resolveScheduleForDate(Carbon::now(), $isHoliday) : null;
 
+        $todayEmpWindow = $employee?->resolveWorkTimesForDate(Carbon::now());
+
         return [
             'id' => $w->id,
             'name' => $w->name,
@@ -64,14 +66,14 @@ class AttendanceScanController extends Controller
             'select_shift_on_qr' => $employee ? $employee->shouldSelectShiftOnQr() : false,
             'require_late_explanation' => $employee ? $employee->requiresLateExplanation() : false,
             'require_early_leave_request' => $employee ? $employee->requiresEarlyLeaveRequest() : false,
-            'work_start_time' => $employee?->work_start_time,
-            'work_end_time' => $employee?->work_end_time,
+            'work_start_time' => $todayEmpWindow['start_time'] ?? $employee?->work_start_time,
+            'work_end_time' => $todayEmpWindow['end_time'] ?? $employee?->work_end_time,
             'grace_period_minutes' => $employee?->grace_period_minutes ?? 15,
             'active_checkin_branch_id' => $effectiveCheckIn?->branch_id,
             'active_checkin_branch_name' => $effectiveCheckIn?->branch_name,
             'active_checkin_time' => $effectiveCheckIn ? Carbon::parse($effectiveCheckIn->scanned_at)->format('H:i') : null,
             'active_shift_name' => $activeShift?->name,
-            'active_shift_end' => $activeSchedule['end_time'] ?? $employee?->work_end_time,
+            'active_shift_end' => $activeSchedule['end_time'] ?? ($todayEmpWindow['end_time'] ?? $employee?->work_end_time),
         ];
     }
 

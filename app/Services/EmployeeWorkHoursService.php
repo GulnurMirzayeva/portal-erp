@@ -145,8 +145,8 @@ class EmployeeWorkHoursService
                     $planMinutesForDay = (int) $windowStart->diffInMinutes($windowEnd);
                     $windowSource = 'shift';
                 }
-            } elseif ($firstCheckIn && !empty($employee->work_start_time) && !empty($employee->work_end_time)) {
-                [$windowStart, $windowEnd] = $this->buildWindowCarbons($dayCarbon, $employee->work_start_time, $employee->work_end_time);
+            } elseif ($firstCheckIn && ($empWindow = $employee->resolveWorkTimesForDate($dayCarbon))) {
+                [$windowStart, $windowEnd] = $this->buildWindowCarbons($dayCarbon, $empWindow['start_time'], $empWindow['end_time']);
                 $planMinutesForDay = (int) $windowStart->diffInMinutes($windowEnd);
                 $windowSource = 'employee_fixed';
             }
@@ -322,56 +322,90 @@ class EmployeeWorkHoursService
     }
 
     /**
-     * İşçinin standart başlama-bitmə saatına və həftəlik off günlərinə görə aylıq normanı hesablayır.
+     * İşçinin həftəiçi / həftəsonu başlama-bitmə saatına və həftəlik off günlərinə görə aylıq normanı hesablayır.
      */
     protected function calculateStandardNorm(Employee $employee, Carbon $monthStart, int $daysInMonth): array
     {
         $weeklyOff = (int) ($employee->weekly_off_days ?? 1);
-        $hasTimes = !empty($employee->work_start_time) && !empty($employee->work_end_time);
+        $hasWeekdayTimes = !empty($employee->work_start_time) && !empty($employee->work_end_time);
+        $hasWeekendTimes = !empty($employee->weekend_work_start_time) && !empty($employee->weekend_work_end_time);
+
+        $totalWeekdays = 0;
+        $totalWeekends = 0;
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            if ((clone $monthStart)->day($d)->isWeekend()) {
+                $totalWeekends++;
+            } else {
+                $totalWeekdays++;
+            }
+        }
 
         if ($weeklyOff <= 0) {
             $offDays = 0;
+            $workingWeekdays = $totalWeekdays;
+            $workingWeekends = $totalWeekends;
         } elseif ($weeklyOff === 2) {
             // Həftədə 2 off = həmin aydakı faktiki Şənbə + Bazar günləri
-            $offDays = 0;
-            for ($d = 1; $d <= $daysInMonth; $d++) {
-                if ((clone $monthStart)->day($d)->isWeekend()) {
-                    $offDays++;
-                }
-            }
+            $offDays = $totalWeekends;
+            $workingWeekdays = $totalWeekdays;
+            $workingWeekends = 0;
         } else {
             $offDays = (int) floor($daysInMonth / 7) * $weeklyOff;
+            // Filial standartında off günləri adətən həftəiçindən çıxılır
+            $workingWeekdays = max(0, $totalWeekdays - $offDays);
+            $overflowOff = max(0, $offDays - $totalWeekdays);
+            $workingWeekends = max(0, $totalWeekends - $overflowOff);
         }
 
-        $workingDays = max(0, $daysInMonth - $offDays);
+        $workingDays = $workingWeekdays + $workingWeekends;
 
-        if (!$hasTimes) {
+        if (!$hasWeekdayTimes) {
             return [
                 'is_configured' => false,
+                'has_weekend_times' => false,
                 'weekly_off_days' => $weeklyOff,
                 'off_days' => $offDays,
                 'working_days' => $workingDays,
+                'working_weekdays' => $workingWeekdays,
+                'working_weekends' => $workingWeekends,
                 'daily_minutes' => null,
                 'total_minutes' => null,
                 'formatted' => null,
                 'window_label' => null,
+                'weekend_window_label' => null,
             ];
         }
 
         [$start, $end] = $this->buildWindowCarbons($monthStart, $employee->work_start_time, $employee->work_end_time);
-        $dailyMinutes = (int) $start->diffInMinutes($end);
-        $totalMinutes = $workingDays * $dailyMinutes;
+        $weekdayDailyMinutes = (int) $start->diffInMinutes($end);
+
+        if ($hasWeekendTimes) {
+            [$wStart, $wEnd] = $this->buildWindowCarbons($monthStart, $employee->weekend_work_start_time, $employee->weekend_work_end_time);
+            $weekendDailyMinutes = (int) $wStart->diffInMinutes($wEnd);
+            $weekendWindowLabel = $wStart->format('H:i') . '–' . $wEnd->format('H:i');
+        } else {
+            $weekendDailyMinutes = $weekdayDailyMinutes;
+            $weekendWindowLabel = null;
+        }
+
+        $totalMinutes = ($workingWeekdays * $weekdayDailyMinutes) + ($workingWeekends * $weekendDailyMinutes);
 
         return [
             'is_configured' => true,
+            'has_weekend_times' => $hasWeekendTimes && $workingWeekends > 0,
             'weekly_off_days' => $weeklyOff,
             'off_days' => $offDays,
             'working_days' => $workingDays,
-            'daily_minutes' => $dailyMinutes,
-            'daily_formatted' => self::formatMinutes($dailyMinutes),
+            'working_weekdays' => $workingWeekdays,
+            'working_weekends' => $workingWeekends,
+            'daily_minutes' => $weekdayDailyMinutes,
+            'daily_formatted' => self::formatMinutes($weekdayDailyMinutes),
+            'weekend_daily_minutes' => $weekendDailyMinutes,
+            'weekend_daily_formatted' => self::formatMinutes($weekendDailyMinutes),
             'total_minutes' => $totalMinutes,
             'formatted' => self::formatMinutes($totalMinutes),
             'window_label' => $start->format('H:i') . '–' . $end->format('H:i'),
+            'weekend_window_label' => $weekendWindowLabel,
         ];
     }
 

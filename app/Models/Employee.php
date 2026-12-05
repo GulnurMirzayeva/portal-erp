@@ -31,6 +31,8 @@ class Employee extends Model
         'requires_qr',
         'work_start_time',
         'work_end_time',
+        'weekend_work_start_time',
+        'weekend_work_end_time',
         'grace_period_minutes',
         'weekly_off_days',
         'registered_device_uuid',
@@ -135,6 +137,30 @@ class Employee extends Model
     {
         $types = $this->relationLoaded('workerTypes') ? $this->workerTypes : $this->workerTypes()->get();
         return $types->contains(fn (WorkerType $t) => $t->slug === 'kurator' || mb_strtolower($t->name) === 'kurator');
+    }
+
+    /**
+     * Verilmiş tarix üçün işçinin standart iş saatını (həftəsonu / həftəiçi) qaytarır.
+     */
+    public function resolveWorkTimesForDate(Carbon $date): ?array
+    {
+        if ($date->isWeekend() && !empty($this->weekend_work_start_time) && !empty($this->weekend_work_end_time)) {
+            return [
+                'start_time' => $this->weekend_work_start_time,
+                'end_time' => $this->weekend_work_end_time,
+                'is_weekend' => true,
+            ];
+        }
+
+        if (!empty($this->work_start_time) && !empty($this->work_end_time)) {
+            return [
+                'start_time' => $this->work_start_time,
+                'end_time' => $this->work_end_time,
+                'is_weekend' => false,
+            ];
+        }
+
+        return null;
     }
 
     /**

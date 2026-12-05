@@ -547,8 +547,14 @@
                 @if($norm['is_configured'])
                     <div class="emp-hour-v">{{ $norm['formatted'] }}</div>
                     <div class="emp-hour-sub">
-                        {{ $norm['working_days'] }} iş günü × {{ $norm['daily_formatted'] }}
-                        ({{ $norm['window_label'] }} · {{ $norm['off_days'] }} off çıxılıb)
+                        @if($norm['has_weekend_times'])
+                            {{ $norm['working_weekdays'] }} həftəiçi × {{ $norm['daily_formatted'] }} ({{ $norm['window_label'] }})
+                            + {{ $norm['working_weekends'] }} həftəsonu × {{ $norm['weekend_daily_formatted'] }} ({{ $norm['weekend_window_label'] }})
+                            · {{ $norm['off_days'] }} off
+                        @else
+                            {{ $norm['working_days'] }} iş günü × {{ $norm['daily_formatted'] }}
+                            ({{ $norm['window_label'] }} · {{ $norm['off_days'] }} off çıxılıb)
+                        @endif
                     </div>
                 @else
                     <div class="emp-hour-v" style="font-size:17px;color:#64748b;margin-top:4px;">Təyin edilməyib</div>

@@ -447,6 +447,9 @@ class AttendanceService
                 $sched = $selectedShift->resolveScheduleForDate($now, $isHoliday);
                 $scheduledStart = $sched['start_time'] ?? null;
                 $graceMinutes = $selectedShift->grace_period_minutes ?? $graceMinutes;
+            } elseif ($employee && !$selectShiftOnQr && ($empWindow = $employee->resolveWorkTimesForDate($now))) {
+                $scheduledStart = $empWindow['start_time'];
+                $graceMinutes = $employee->grace_period_minutes ?? $graceMinutes;
             } elseif ($employee && !$selectShiftOnQr && !empty($employee->work_start_time)) {
                 $scheduledStart = $employee->work_start_time;
                 $graceMinutes = $employee->grace_period_minutes ?? $graceMinutes;
@@ -496,6 +499,9 @@ class AttendanceService
                 $sched = $selectedShift->resolveScheduleForDate(Carbon::parse($baseDateStr), $isHoliday);
                 $scheduledStart = $sched['start_time'] ?? null;
                 $scheduledEnd = $sched['end_time'] ?? null;
+            } elseif ($employee && !$selectShiftOnQr && ($empWindow = $employee->resolveWorkTimesForDate(Carbon::parse($baseDateStr)))) {
+                $scheduledStart = $empWindow['start_time'];
+                $scheduledEnd = $empWindow['end_time'];
             } elseif ($employee && !$selectShiftOnQr && !empty($employee->work_end_time)) {
                 $scheduledStart = $employee->work_start_time;
                 $scheduledEnd = $employee->work_end_time;

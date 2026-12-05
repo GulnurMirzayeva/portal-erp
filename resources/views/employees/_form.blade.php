@@ -600,12 +600,20 @@
 
             <div class="form-grid-2" style="margin-top: 8px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
                 <div class="form-field-group">
-                    <label class="att-field-label">Standart Başlama Saatı</label>
+                    <label class="att-field-label">Həftəiçi Başlama Saatı</label>
                     <input type="time" name="work_start_time" value="{{ old('work_start_time', $employee->work_start_time) }}" class="att-input-standard">
                 </div>
                 <div class="form-field-group">
-                    <label class="att-field-label">Standart Bitmə Saatı</label>
+                    <label class="att-field-label">Həftəiçi Bitmə Saatı</label>
                     <input type="time" name="work_end_time" value="{{ old('work_end_time', $employee->work_end_time) }}" class="att-input-standard">
+                </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">Həftəsonu Başlama Saatı <span style="font-weight:500;color:#94a3b8;">(fərqlidirsə)</span></label>
+                    <input type="time" name="weekend_work_start_time" value="{{ old('weekend_work_start_time', $employee->weekend_work_start_time) }}" class="att-input-standard">
+                </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">Həftəsonu Bitmə Saatı <span style="font-weight:500;color:#94a3b8;">(fərqlidirsə)</span></label>
+                    <input type="time" name="weekend_work_end_time" value="{{ old('weekend_work_end_time', $employee->weekend_work_end_time) }}" class="att-input-standard">
                 </div>
                 <div class="form-field-group">
                     <label class="att-field-label">Həftəlik Off Günü (Aylıq norma üçün)</label>

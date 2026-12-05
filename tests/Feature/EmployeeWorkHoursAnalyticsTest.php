@@ -259,4 +259,35 @@ class EmployeeWorkHoursAnalyticsTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_standard_monthly_norm_uses_separate_weekend_work_hours(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 10, 12, 0, 0));
+
+        // Dekabr 2026: 31 gün = 23 həftəiçi + 8 həftəsonu (4 off -> 19 həftəiçi + 8 həftəsonu)
+        $emp = Employee::create([
+            'first_name' => 'Weekend',
+            'last_name' => 'Worker',
+            'full_name' => 'Weekend Worker',
+            'status' => 'active',
+            'work_start_time' => '12:00',
+            'work_end_time' => '19:00',           // 7 saat (420 dəq)
+            'weekend_work_start_time' => '11:00',
+            'weekend_work_end_time' => '21:00',   // 10 saat (600 dəq)
+            'weekly_off_days' => 1,
+        ]);
+
+        $report = app(EmployeeWorkHoursService::class)->buildMonthlyReport($emp, '2026-12');
+        $norm = $report['standard_norm'];
+
+        $this->assertTrue($norm['is_configured']);
+        $this->assertTrue($norm['has_weekend_times']);
+        $this->assertSame(19, $norm['working_weekdays']);
+        $this->assertSame(8, $norm['working_weekends']);
+        // 19 * 420 + 8 * 600 = 7980 + 4800 = 12780 dəq (213 saat)
+        $this->assertSame(12780, $norm['total_minutes']);
+        $this->assertSame('213 saat', $norm['formatted']);
+
+        Carbon::setTestNow();
+    }
 }
