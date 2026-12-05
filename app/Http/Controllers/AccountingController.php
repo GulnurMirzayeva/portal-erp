@@ -135,12 +135,12 @@ class AccountingController extends Controller
                 }
             }
 
-            $sales = $portalService->enrichSalesWithIndividualDiscounts($mergedSales);
+            $sales = $this->sortSalesByDateAndTime($portalService->enrichSalesWithIndividualDiscounts($mergedSales));
             $summary = $this->calculateSummary($sales);
             $hasCustomEdits = true;
             $lastSavedAt = $savedRecord->updated_at ? $savedRecord->updated_at->format('d.m.Y H:i') : null;
         } else {
-            $sales = $portalService->enrichSalesWithIndividualDiscounts($liveSales);
+            $sales = $this->sortSalesByDateAndTime($portalService->enrichSalesWithIndividualDiscounts($liveSales));
             $summary = $result['summary'] ?? $this->calculateSummary($sales);
             $hasCustomEdits = false;
             $lastSavedAt = null;
@@ -175,7 +175,7 @@ class AccountingController extends Controller
 
         $branchId = (string)$request->input('branch_id');
         $month = $request->input('month');
-        $sales = $request->input('sales');
+        $sales = $this->sortSalesByDateAndTime($request->input('sales'));
         $summary = $this->calculateSummary($sales);
 
         $updatedDbCount = 0;
@@ -379,9 +379,9 @@ class AccountingController extends Controller
                     $mergedSales[] = $s;
                 }
             }
-            $sales = $portalService->enrichSalesWithIndividualDiscounts($mergedSales);
+            $sales = $this->sortSalesByDateAndTime($portalService->enrichSalesWithIndividualDiscounts($mergedSales));
         } else {
-            $sales = $portalService->enrichSalesWithIndividualDiscounts($liveSales);
+            $sales = $this->sortSalesByDateAndTime($portalService->enrichSalesWithIndividualDiscounts($liveSales));
         }
 
         // CSV ixrac (Windows Excel və Mac üçün 100% uyğun)
@@ -859,6 +859,76 @@ class AccountingController extends Controller
                 'month' => $m,
             ];
         })->all();
+    }
+
+    /**
+     * Qaimə sətirlərini gün (tarix) və saata əsasən xronoloji ardıcıllıqla düzür və sıra nömrələrini yeniləyir.
+     */
+    protected function sortSalesByDateAndTime(array $sales): array
+    {
+        if (empty($sales)) {
+            return [];
+        }
+
+        $indexed = [];
+        foreach (array_values($sales) as $origIdx => $row) {
+            $indexed[] = [
+                'date_key' => $this->normalizeSaleDateForSort($row['date'] ?? ''),
+                'time_key' => $this->normalizeSaleTimeForSort($row['time'] ?? ''),
+                'id_key' => isset($row['id']) && is_numeric($row['id']) ? (int) $row['id'] : PHP_INT_MAX,
+                'orig_idx' => $origIdx,
+                'row' => $row,
+            ];
+        }
+
+        usort($indexed, function (array $a, array $b) {
+            return [$a['date_key'], $a['time_key'], $a['id_key'], $a['orig_idx']]
+                <=> [$b['date_key'], $b['time_key'], $b['id_key'], $b['orig_idx']];
+        });
+
+        $sorted = [];
+        foreach ($indexed as $i => $item) {
+            $row = $item['row'];
+            $row['row_number'] = $i + 1;
+            $sorted[] = $row;
+        }
+
+        return $sorted;
+    }
+
+    protected function normalizeSaleDateForSort(mixed $date): string
+    {
+        $raw = trim((string) $date);
+        if ($raw === '' || $raw === '—' || $raw === '-') {
+            return '9999-12-31';
+        }
+
+        if (preg_match('/^(\d{2})[.\/-](\d{2})[.\/-](\d{4})$/', $raw, $m)) {
+            return "{$m[3]}-{$m[2]}-{$m[1]}";
+        }
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $raw, $m)) {
+            return "{$m[1]}-{$m[2]}-{$m[3]}";
+        }
+
+        try {
+            return Carbon::parse($raw)->format('Y-m-d');
+        } catch (\Throwable $e) {
+            return '9999-12-31';
+        }
+    }
+
+    protected function normalizeSaleTimeForSort(mixed $time): string
+    {
+        $raw = trim((string) $time);
+        if ($raw === '' || $raw === '—' || $raw === '-') {
+            return '99:99';
+        }
+
+        if (preg_match('/(\d{1,2}):(\d{2})/', $raw, $m)) {
+            return sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
+        }
+
+        return '99:99';
     }
 
     /**
