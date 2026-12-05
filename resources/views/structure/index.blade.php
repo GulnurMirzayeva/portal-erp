@@ -143,7 +143,6 @@
         line-height: 1.15;
         margin: 6px 0 4px;
     }
-    .org-stat-value.is-amber { color: #d97706; }
     .org-stat-value.is-green { color: #107c41; }
     .org-stat-caption {
         font-size: 11.5px;
@@ -155,7 +154,7 @@
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
-        padding: 32px 24px 36px;
+        padding: 32px 24px 38px;
         overflow-x: auto;
         background-image: radial-gradient(#e2e8f0 0.8px, transparent 0.8px);
         background-size: 20px 20px;
@@ -173,7 +172,7 @@
         color: #ffffff;
         font-size: 16px;
         font-weight: 800;
-        padding: 12px 30px;
+        padding: 12px 32px;
         border-radius: 12px;
         box-shadow: 0 6px 18px rgba(16, 124, 65, 0.22);
         letter-spacing: -0.01em;
@@ -185,79 +184,47 @@
     }
     .org-vline-sm {
         width: 2px;
-        height: 18px;
+        height: 22px;
         background: #cbd5e1;
     }
-
-    /* Dashed Management Group */
-    .org-group-box {
-        position: relative;
-        border: 1.5px dashed #cbd5e1;
-        border-radius: 14px;
-        background: rgba(248, 250, 252, 0.85);
-        padding: 20px 18px 16px;
-        max-width: 100%;
-    }
-    .org-group-label {
-        position: absolute;
-        top: -10px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #ffffff;
-        padding: 1px 12px;
-        font-size: 10.5px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #64748b;
-        white-space: nowrap;
-        border-radius: 999px;
-        border: 1px solid #e2e8f0;
-    }
-    .org-group-row {
+    .org-branch-stack {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 12px;
+        flex-direction: column;
+        align-items: center;
     }
 
-    /* Horizontal Connector Row for Departments / Teams */
+    /* Pixel-perfect Tree Horizontal Connectors (never wraps mid-bar) */
     .org-children-row {
         display: flex;
+        flex-wrap: nowrap;
         align-items: flex-start;
         justify-content: center;
-        gap: 14px;
-        flex-wrap: wrap;
-        position: relative;
-        padding-top: 20px;
-        max-width: 100%;
-    }
-    .org-children-row::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 48px;
-        right: 48px;
-        height: 2px;
-        background: #cbd5e1;
-    }
-    .org-children-row.single-child::before {
-        display: none;
     }
     .org-child-wrap {
         position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
+        padding: 22px 10px 0;
     }
-    .org-child-wrap::before {
+    .org-child-wrap::before,
+    .org-child-wrap::after {
         content: '';
         position: absolute;
-        top: -20px;
-        left: 50%;
-        width: 2px;
-        height: 20px;
+        top: 0;
+        height: 2px;
+        width: 50%;
         background: #cbd5e1;
+    }
+    .org-child-wrap::before { left: 0; }
+    .org-child-wrap::after { left: 50%; }
+    .org-child-wrap:first-child::before { display: none; }
+    .org-child-wrap:last-child::after { display: none; }
+    .org-child-stem {
+        width: 2px;
+        height: 22px;
+        background: #cbd5e1;
+        margin-top: -22px;
     }
 
     /* Role Node Card */
@@ -279,16 +246,12 @@
         border: 1.5px solid #107c41;
         background: #f0fdf4;
     }
-    .org-node.is-vacant {
-        border: 1.5px dashed #f59e0b;
-        background: #fffbeb;
-    }
     .org-node.search-match {
         border-color: #107c41;
         box-shadow: 0 0 0 3px rgba(16, 124, 65, 0.22);
     }
     .org-node.search-dim {
-        opacity: 0.28;
+        opacity: 0.26;
     }
     .org-node-head {
         display: flex;
@@ -317,18 +280,16 @@
         color: #475569;
         flex-shrink: 0;
     }
-    .org-vacant-text {
-        font-size: 13px;
-        font-style: italic;
-        font-weight: 600;
-        color: #d97706;
+    .org-node.is-highlight .org-node-badge {
+        background: #dcfce7;
+        color: #166534;
     }
 
     /* Employee Item inside Node */
     .org-emp-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 5px;
     }
     .org-emp-item {
         display: flex;
@@ -389,6 +350,14 @@
         gap: 4px;
         margin-top: 2px;
     }
+    .org-empty-note {
+        font-size: 13px;
+        color: #64748b;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 14px 22px;
+    }
 
     /* Bottom Branches Grid (FİLİALLAR) */
     .org-section-title {
@@ -444,7 +413,7 @@
     }
     .org-branch-meta {
         display: grid;
-        grid-template-columns: 100px 1fr;
+        grid-template-columns: 105px 1fr;
         row-gap: 6px;
         column-gap: 8px;
         font-size: 12.5px;
@@ -580,7 +549,7 @@
 <div class="org-header">
     <div>
         <h2 class="org-header-title">Struktur</h2>
-        <div class="org-header-sub">Aktiv filiallar, vəzifələr və aktiv işçilər əsasında canlı struktur sxemi</div>
+        <div class="org-header-sub">Aktiv filiallar və aktiv işçilər üzərindən canlı iyerarxiya sxemi</div>
     </div>
     <div class="org-search-wrap">
         <i class="bi bi-search"></i>
@@ -619,9 +588,9 @@
         <div class="org-stat-caption">{{ $stats['people_caption'] }}</div>
     </div>
     <div class="org-stat-card">
-        <div class="org-stat-label">Vakant</div>
-        <div class="org-stat-value {{ $stats['vacant'] > 0 ? 'is-amber' : '' }}">{{ $stats['vacant'] }}</div>
-        <div class="org-stat-caption">boş vəzifə</div>
+        <div class="org-stat-label">{{ $stats['second_label'] }}</div>
+        <div class="org-stat-value">{{ $stats['second_value'] }}</div>
+        <div class="org-stat-caption">{{ $stats['second_caption'] }}</div>
     </div>
     <div class="org-stat-card">
         <div class="org-stat-label">Stajor</div>
@@ -639,128 +608,69 @@
 {{-- Interactive Org Chart Canvas --}}
 <div class="org-canvas">
     @if($activeBranch && $branchChart)
-        {{-- FİLİAL SXEMİ --}}
+        {{-- FİLİAL SXEMİ (Kurator -> Administrator -> Digər aktiv vəzifələr) --}}
+        @php
+            $hasAnyBranchNode = !empty($branchChart['curators'])
+                || !empty($branchChart['admins'])
+                || !empty($branchChart['teams'])
+                || $branchChart['unassigned']->isNotEmpty();
+        @endphp
         <div class="org-tree">
             <div class="org-root-pill">{{ $activeBranch->name }}</div>
-            <div class="org-vline"></div>
 
-            {{-- Level 1: Kurator --}}
-            @php $curator = $branchChart['curator_node']; @endphp
-            <div class="org-node {{ $curator['is_vacant'] ? 'is-vacant' : 'is-highlight' }}"
-                 data-org-node
-                 data-search="{{ mb_strtolower($curator['title'] . ' ' . $curator['employees']->pluck('full_name')->implode(' ')) }}">
-                <div class="org-node-head">
-                    <span class="org-node-title">{{ $curator['title'] }}</span>
-                    @if(!$curator['is_vacant'])
-                        <span class="org-node-badge">{{ $curator['employees']->count() }}</span>
-                    @endif
-                </div>
-                @if($curator['is_vacant'])
-                    <div class="org-vacant-text">vakant</div>
+            @if(!$hasAnyBranchNode)
+                <div class="org-vline"></div>
+                <div class="org-empty-note">Bu filialda hələ aktiv işçi yoxdur.</div>
+            @endif
+
+            {{-- 1. Kurator --}}
+            @if(!empty($branchChart['curators']))
+                <div class="org-vline"></div>
+                @if(count($branchChart['curators']) === 1)
+                    @include('structure._role_node', ['node' => $branchChart['curators'][0], 'highlight' => true, 'showBranchCount' => true])
                 @else
-                    <div class="org-emp-list">
-                        @foreach($curator['employees'] as $emp)
-                            <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
-                                <div class="org-emp-name-row">
-                                    <span class="org-emp-name">{{ $emp->full_name }}</span>
-                                    @if($emp->branches->count() > 1)
-                                        <span class="org-pill org-pill-multi">{{ $emp->branches->count() }} filial</span>
-                                    @endif
-                                </div>
-                                <span class="org-emp-sub">filial rəhbərliyi</span>
+                    <div class="org-children-row">
+                        @foreach($branchChart['curators'] as $node)
+                            <div class="org-child-wrap">
+                                <div class="org-child-stem"></div>
+                                @include('structure._role_node', ['node' => $node, 'highlight' => true, 'showBranchCount' => true])
                             </div>
                         @endforeach
                     </div>
                 @endif
-            </div>
+            @endif
 
-            {{-- Level 2: Filial İdarəetməsi (Administrator, Supervayzer, Koordinator) --}}
-            @if($branchChart['management_nodes']->isNotEmpty())
+            {{-- 2. Administrator --}}
+            @if(!empty($branchChart['admins']))
                 <div class="org-vline"></div>
-                <div class="org-group-box">
-                    <div class="org-group-label">Filial İdarəetməsi</div>
-                    <div class="org-group-row">
-                        @foreach($branchChart['management_nodes'] as $node)
-                            <div class="org-node {{ $node['is_vacant'] ? 'is-vacant' : '' }}"
-                                 data-org-node
-                                 data-search="{{ mb_strtolower($node['title'] . ' ' . $node['employees']->pluck('full_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">{{ $node['title'] }}</span>
-                                    @if(!$node['is_vacant'])
-                                        <span class="org-node-badge">{{ $node['employees']->count() }}</span>
-                                    @endif
-                                </div>
-                                @if($node['is_vacant'])
-                                    <div class="org-vacant-text">vakant</div>
-                                @else
-                                    <div class="org-emp-list">
-                                        @foreach($node['employees'] as $emp)
-                                            @php $primaryRole = $emp->resolvedPrimaryRole(); @endphp
-                                            <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
-                                                <div class="org-emp-name-row">
-                                                    <span class="org-emp-name">{{ $emp->full_name }}</span>
-                                                    @if($emp->is_intern)
-                                                        <span class="org-pill org-pill-intern">stajor</span>
-                                                    @endif
-                                                </div>
-                                                @if($emp->workerTypes->count() > 1)
-                                                    <span class="org-emp-sub">{{ $primaryRole && $primaryRole->id === $node['id'] ? 'əsas vəzifə' : 'əlavə vəzifə' }}</span>
-                                                @endif
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @endif
+                @if(count($branchChart['admins']) === 1)
+                    @include('structure._role_node', ['node' => $branchChart['admins'][0], 'highlight' => true])
+                @else
+                    <div class="org-children-row">
+                        @foreach($branchChart['admins'] as $node)
+                            <div class="org-child-wrap">
+                                <div class="org-child-stem"></div>
+                                @include('structure._role_node', ['node' => $node, 'highlight' => true])
                             </div>
                         @endforeach
                     </div>
-                </div>
+                @endif
             @endif
 
-            {{-- Level 3: Əməliyyat və Dəstək Komandaları --}}
-            @if($branchChart['team_nodes']->isNotEmpty() || $branchChart['unassigned']->isNotEmpty())
+            {{-- 3. Digər aktiv filial vəzifələri --}}
+            @if(!empty($branchChart['teams']) || $branchChart['unassigned']->isNotEmpty())
                 <div class="org-vline"></div>
-                @php
-                    $totalTeamCols = $branchChart['team_nodes']->count() + ($branchChart['unassigned']->isNotEmpty() ? 1 : 0);
-                @endphp
-                <div class="org-children-row {{ $totalTeamCols <= 1 ? 'single-child' : '' }}">
-                    @foreach($branchChart['team_nodes'] as $node)
+                <div class="org-children-row">
+                    @foreach($branchChart['teams'] as $node)
                         <div class="org-child-wrap">
-                            <div class="org-node"
-                                 data-org-node
-                                 data-search="{{ mb_strtolower($node['title'] . ' ' . $node['employees']->pluck('full_name')->implode(' ') . ' ' . $node['employees']->flatMap->games->pluck('game_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">{{ $node['title'] }}</span>
-                                    <span class="org-node-badge">{{ $node['employees']->count() }}</span>
-                                </div>
-                                <div class="org-emp-list">
-                                    @foreach($node['employees'] as $emp)
-                                        @php $primaryRole = $emp->resolvedPrimaryRole(); @endphp
-                                        <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
-                                            <div class="org-emp-name-row">
-                                                <span class="org-emp-name">{{ $emp->full_name }}</span>
-                                                @if($emp->is_intern)
-                                                    <span class="org-pill org-pill-intern">stajor</span>
-                                                @endif
-                                            </div>
-                                            @if($emp->workerTypes->count() > 1)
-                                                <span class="org-emp-sub">{{ $primaryRole && $primaryRole->id === $node['id'] ? 'əsas vəzifə' : 'əlavə vəzifə' }}</span>
-                                            @endif
-                                            @if($node['requires_game'] && $emp->games->isNotEmpty())
-                                                <div class="org-games-wrap">
-                                                    @foreach($emp->games as $g)
-                                                        <span class="org-pill org-pill-game">{{ $g->game_name }}</span>
-                                                    @endforeach
-                                                </div>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
+                            <div class="org-child-stem"></div>
+                            @include('structure._role_node', ['node' => $node, 'highlight' => false])
                         </div>
                     @endforeach
 
                     @if($branchChart['unassigned']->isNotEmpty())
                         <div class="org-child-wrap">
+                            <div class="org-child-stem"></div>
                             <div class="org-node"
                                  data-org-node
                                  data-search="vəzifəsiz {{ mb_strtolower($branchChart['unassigned']->pluck('full_name')->implode(' ')) }}">
@@ -787,95 +697,74 @@
             @endif
         </div>
     @else
-        {{-- BAŞ OFİS / BÜTÜN QRUP SXEMİ --}}
+        {{-- BAŞ OFİS / BÜTÜN QRUP SXEMİ (Direktorlar -> Direktor Müavini -> Digər vəzifələr & köməkçiləri) --}}
+        @php
+            $hasAnyOfficeNode = !empty($officeChart['directors'])
+                || !empty($officeChart['deputy_directors'])
+                || !empty($officeChart['departments'])
+                || $officeChart['unassigned']->isNotEmpty();
+        @endphp
         <div class="org-tree">
             <div class="org-root-pill">Portal Games</div>
 
-            @if($officeChart['management_nodes']->isNotEmpty())
+            @if(!$hasAnyOfficeNode)
                 <div class="org-vline"></div>
-                <div class="org-group-box">
-                    <div class="org-group-label">Rəhbərlik və İdarəetmə</div>
-                    <div class="org-group-row">
-                        @foreach($officeChart['management_nodes'] as $node)
-                            <div class="org-node {{ $node['is_vacant'] ? 'is-vacant' : 'is-highlight' }}"
-                                 data-org-node
-                                 data-search="{{ mb_strtolower($node['title'] . ' ' . $node['employees']->pluck('full_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">{{ $node['title'] }}</span>
-                                    @if(!$node['is_vacant'])
-                                        <span class="org-node-badge">{{ $node['employees']->count() }}</span>
-                                    @endif
-                                </div>
-                                @if($node['is_vacant'])
-                                    <div class="org-vacant-text">vakant</div>
-                                @else
-                                    <div class="org-emp-list">
-                                        @foreach($node['employees'] as $emp)
-                                            <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
-                                                <div class="org-emp-name-row">
-                                                    <span class="org-emp-name">{{ $emp->full_name }}</span>
-                                                    @if($emp->is_intern)
-                                                        <span class="org-pill org-pill-intern">stajor</span>
-                                                    @endif
-                                                </div>
-                                                <span class="org-emp-sub">baş ofis</span>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @endif
+                <div class="org-empty-note">Baş ofisdə hələ aktiv işçi yoxdur.</div>
+            @endif
+
+            {{-- 1. Direktorlar --}}
+            @if(!empty($officeChart['directors']))
+                <div class="org-vline"></div>
+                @if(count($officeChart['directors']) === 1)
+                    @include('structure._role_node', ['node' => $officeChart['directors'][0], 'highlight' => true])
+                @else
+                    <div class="org-children-row">
+                        @foreach($officeChart['directors'] as $node)
+                            <div class="org-child-wrap">
+                                <div class="org-child-stem"></div>
+                                @include('structure._role_node', ['node' => $node, 'highlight' => true])
                             </div>
                         @endforeach
                     </div>
-                </div>
+                @endif
             @endif
 
-            @if($officeChart['department_nodes']->isNotEmpty() || $officeChart['unassigned']->isNotEmpty())
+            {{-- 2. Direktor Müavini --}}
+            @if(!empty($officeChart['deputy_directors']))
                 <div class="org-vline"></div>
-                @php
-                    $totalDeptCols = $officeChart['department_nodes']->count() + ($officeChart['unassigned']->isNotEmpty() ? 1 : 0);
-                @endphp
-                <div class="org-children-row {{ $totalDeptCols <= 1 ? 'single-child' : '' }}">
-                    @foreach($officeChart['department_nodes'] as $node)
-                        <div class="org-child-wrap">
-                            <div class="org-node {{ $node['is_vacant'] ? 'is-vacant' : '' }}"
-                                 data-org-node
-                                 data-search="{{ mb_strtolower($node['title'] . ' ' . $node['employees']->pluck('full_name')->implode(' ')) }}">
-                                <div class="org-node-head">
-                                    <span class="org-node-title">{{ $node['title'] }}</span>
-                                    @if(!$node['is_vacant'])
-                                        <span class="org-node-badge">{{ $node['employees']->count() }}</span>
-                                    @endif
-                                </div>
-                                @if($node['is_vacant'])
-                                    <div class="org-vacant-text">vakant</div>
-                                @else
-                                    <div class="org-emp-list">
-                                        @foreach($node['employees'] as $emp)
-                                            <div class="org-emp-item" data-emp-id="{{ $emp->id }}" data-emp-name="{{ mb_strtolower($emp->full_name) }}">
-                                                <div class="org-emp-name-row">
-                                                    <span class="org-emp-name">{{ $emp->full_name }}</span>
-                                                    @if($emp->is_intern)
-                                                        <span class="org-pill org-pill-intern">stajor</span>
-                                                    @endif
-                                                </div>
-                                                @if($emp->workerTypes->count() > 1)
-                                                    <span class="org-emp-sub">{{ $emp->workerTypes->count() }} vəzifə</span>
-                                                @endif
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                @endif
+                @if(count($officeChart['deputy_directors']) === 1)
+                    @include('structure._role_node', ['node' => $officeChart['deputy_directors'][0], 'highlight' => true])
+                @else
+                    <div class="org-children-row">
+                        @foreach($officeChart['deputy_directors'] as $node)
+                            <div class="org-child-wrap">
+                                <div class="org-child-stem"></div>
+                                @include('structure._role_node', ['node' => $node, 'highlight' => true])
                             </div>
+                        @endforeach
+                    </div>
+                @endif
+            @endif
+
+            {{-- 3. Digər aktiv ofis vəzifələri (köməkçilər tabe olduqları rəhbərin altında) --}}
+            @if(!empty($officeChart['departments']) || $officeChart['unassigned']->isNotEmpty())
+                <div class="org-vline"></div>
+                <div class="org-children-row">
+                    @foreach($officeChart['departments'] as $node)
+                        <div class="org-child-wrap">
+                            <div class="org-child-stem"></div>
+                            @include('structure._role_node', ['node' => $node, 'highlight' => false])
                         </div>
                     @endforeach
 
                     @if($officeChart['unassigned']->isNotEmpty())
                         <div class="org-child-wrap">
+                            <div class="org-child-stem"></div>
                             <div class="org-node"
                                  data-org-node
                                  data-search="ofis əməkdaşları {{ mb_strtolower($officeChart['unassigned']->pluck('full_name')->implode(' ')) }}">
                                 <div class="org-node-head">
-                                    <span class="org-node-title">Digər Ofis Əməkdaşları</span>
+                                    <span class="org-node-title">Vəzifəsi təyin edilməmiş</span>
                                     <span class="org-node-badge">{{ $officeChart['unassigned']->count() }}</span>
                                 </div>
                                 <div class="org-emp-list">
@@ -900,7 +789,7 @@
 </div>
 
 {{-- FİLİALLAR kartları (Bütün qrup və Ofis baxışında aşağıda görünür) --}}
-@if(!$activeBranch)
+@if(!$activeBranch && $branchSummaries->isNotEmpty())
     <div class="org-section-title">
         <span>Filiallar</span>
         <span class="org-section-badge">{{ $branchSummaries->count() }}</span>
@@ -916,25 +805,17 @@
             <div class="org-branch-card" data-branch-card data-search="{{ $branchSearch }}">
                 <div class="org-branch-name">{{ $summary['branch']->name }}</div>
                 <div class="org-branch-meta">
-                    <div class="org-branch-meta-k">Kurator</div>
-                    <div class="org-branch-meta-v">
-                        @if($summary['curators']->isEmpty())
-                            <span class="org-vacant-text" style="font-size:12.5px;">vakant</span>
-                        @else
-                            {{ $curatorNames }}
-                        @endif
-                    </div>
+                    @if($summary['curators']->isNotEmpty())
+                        <div class="org-branch-meta-k">Kurator</div>
+                        <div class="org-branch-meta-v">{{ $curatorNames }}</div>
+                    @endif
 
-                    <div class="org-branch-meta-k">Administrator</div>
-                    <div class="org-branch-meta-v">
-                        @if($summary['admins']->isEmpty())
-                            <span class="org-vacant-text" style="font-size:12.5px;">vakant</span>
-                        @else
-                            {{ $adminNames }}
-                        @endif
-                    </div>
+                    @if($summary['admins']->isNotEmpty())
+                        <div class="org-branch-meta-k">Administrator</div>
+                        <div class="org-branch-meta-v">{{ $adminNames }}</div>
+                    @endif
 
-                    <div class="org-branch-meta-k">Nəfər</div>
+                    <div class="org-branch-meta-k">Aktiv nəfər</div>
                     <div class="org-branch-meta-v">
                         {{ $summary['count'] }}
                         @if($summary['intern_count'] > 0)
@@ -942,12 +823,8 @@
                         @endif
                     </div>
 
-                    <div class="org-branch-meta-k">Vakant</div>
-                    <div class="org-branch-meta-v">
-                        <span class="{{ $summary['vacant_count'] > 0 ? 'org-vacant-text' : '' }}" style="font-size:12.5px;">
-                            {{ $summary['vacant_count'] }}
-                        </span>
-                    </div>
+                    <div class="org-branch-meta-k">Vəzifə sayı</div>
+                    <div class="org-branch-meta-v">{{ $summary['role_count'] }}</div>
                 </div>
 
                 <a href="{{ route('structure.index', ['scope' => $summary['branch']->id]) }}" class="org-branch-link">

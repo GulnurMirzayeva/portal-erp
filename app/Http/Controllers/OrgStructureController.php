@@ -12,13 +12,17 @@ class OrgStructureController extends Controller
 {
     public function index(Request $request)
     {
-        $branches = AttendanceBranch::where('is_active', true)
+        $allActiveBranches = AttendanceBranch::where('is_active', true)
             ->orderBy('name')
             ->get();
 
-        $workerTypes = WorkerType::active()
-            ->ordered()
-            ->get();
+        // "Ofis" / "Baş Ofis" filialı varsa Baş Ofis hissəsinə birləşdirilir (dublikat olmasın)
+        $officeBranches = $allActiveBranches->filter(fn (AttendanceBranch $b) => $this->isOfficeBranch($b))->values();
+        $officeBranchIds = $officeBranches->pluck('id')->all();
+
+        $branches = $allActiveBranches
+            ->reject(fn (AttendanceBranch $b) => in_array($b->id, $officeBranchIds, true))
+            ->values();
 
         // Yalnız aktiv işçilər (işdən çıxanlar və deaktivlər göstərilmir)
         $activeEmployees = Employee::with(['workerTypes', 'branches', 'games'])
@@ -35,15 +39,18 @@ class OrgStructureController extends Controller
             }
         }
 
-        // Ofis işçiləri: heç bir filiala bağlı olmayanlar VƏ YA ofis tipli vəzifəsi olanlar
-        $officeEmployees = $activeEmployees->filter(function (Employee $emp) {
+        // Ofis işçiləri: filialsız olanlar, "Ofis" filialına bağlı olanlar və ya ofis vəzifəsi olanlar
+        $officeEmployees = $activeEmployees->filter(function (Employee $emp) use ($officeBranchIds) {
             if ($emp->branches->isEmpty()) {
+                return true;
+            }
+            if (!empty($officeBranchIds) && $emp->branches->contains(fn ($b) => in_array($b->id, $officeBranchIds, true))) {
                 return true;
             }
             return $emp->workerTypes->contains(fn (WorkerType $wt) => $wt->scope === WorkerType::SCOPE_OFFICE);
         })->values();
 
-        // Filial üzrə aktiv işçilər və xülasə kartları
+        // Fiziki filiallar üzrə aktiv işçilər və xülasə kartları
         $branchEmployeesMap = [];
         $branchSummaries = collect();
         foreach ($branches as $branch) {
@@ -54,40 +61,40 @@ class OrgStructureController extends Controller
 
             $curators = $emps->filter(fn (Employee $e) => $this->hasRoleSlug($e, 'kurator'))->values();
             $admins = $emps->filter(fn (Employee $e) => $this->hasRoleSlug($e, 'administrator'))->values();
-            $vacantKeyCount = ($curators->isEmpty() ? 1 : 0) + ($admins->isEmpty() ? 1 : 0);
+            $activeRoleCount = $emps->flatMap->workerTypes->pluck('id')->unique()->count();
 
             $branchSummaries->push([
                 'branch' => $branch,
                 'count' => $emps->count(),
                 'intern_count' => $emps->where('is_intern', true)->count(),
+                'role_count' => $activeRoleCount,
                 'curators' => $curators,
                 'admins' => $admins,
-                'vacant_count' => $vacantKeyCount,
             ]);
         }
 
-        // Cari tab-ın data strukturu
-        $officeChart = $this->buildOfficeChart($workerTypes, $officeEmployees);
+        // Dinamik iyerarxik sxemlər (yalnız işçisi olan vəzifələr)
+        $officeChart = $this->buildOfficeChart($officeEmployees);
         $branchChart = $activeBranch
-            ? $this->buildBranchChart($activeBranch, $workerTypes, $branchEmployeesMap[$activeBranch->id] ?? collect())
+            ? $this->buildBranchChart($activeBranch, $branchEmployeesMap[$activeBranch->id] ?? collect())
             : null;
 
-        // Statistikalar (cari scope üzrə)
+        // Cari scope üzrə statistikalar
         $scopedEmployees = match (true) {
             $scopeParam === 'office' => $officeEmployees,
             $activeBranch !== null => $branchEmployeesMap[$activeBranch->id] ?? collect(),
             default => $activeEmployees,
         };
 
-        $vacantCount = match (true) {
-            $scopeParam === 'office' => $officeChart['vacant_count'],
-            $activeBranch !== null => $branchChart['vacant_count'],
-            default => $officeChart['vacant_count'] + $branchSummaries->sum('vacant_count'),
-        };
-
         $multiRoleEmployees = $scopedEmployees->filter(function (Employee $e) {
             return $e->workerTypes->count() > 1 || $e->branches->count() > 1;
         })->values();
+
+        $activeRoleCountInScope = $scopedEmployees
+            ->flatMap->workerTypes
+            ->pluck('id')
+            ->unique()
+            ->count();
 
         $stats = [
             'people' => $scopedEmployees->count(),
@@ -96,7 +103,9 @@ class OrgStructureController extends Controller
                 $activeBranch !== null => 'filial üzrə aktiv işçi',
                 default => 'bütün qrup üzrə unikal aktiv işçi',
             },
-            'vacant' => $vacantCount,
+            'second_label' => $activeBranch ? 'Aktiv vəzifə' : 'Aktiv filial',
+            'second_value' => $activeBranch ? $activeRoleCountInScope : $branches->count(),
+            'second_caption' => $activeBranch ? 'filialda mövcud vəzifə' : 'fəaliyyət göstərən filial',
             'interns' => $scopedEmployees->where('is_intern', true)->count(),
             'multi_role' => $multiRoleEmployees->count(),
         ];
@@ -152,147 +161,294 @@ class OrgStructureController extends Controller
     }
 
     /**
-     * Baş Ofis (Portal Games) dinamik sxem strukturu.
+     * Baş Ofis (Portal Games) dinamik iyerarxik sxemi:
+     * 1) Direktorlar
+     * 2) Direktor Müavini
+     * 3) Digər aktiv vəzifələr (köməkçi/müavinlər birbaşa tabe olduqları rəhbər kartının altında)
+     * Boş (işçisiz) vəzifələr ümumiyyətlə göstərilmir.
      */
-    protected function buildOfficeChart(Collection $workerTypes, Collection $officeEmployees): array
+    protected function buildOfficeChart(Collection $officeEmployees): array
     {
-        $officeTypes = $workerTypes->filter(fn (WorkerType $wt) => $wt->scope === WorkerType::SCOPE_OFFICE)->values();
+        $populatedNodes = $this->collectPopulatedRoleNodes($officeEmployees);
 
-        $managementTypes = $officeTypes->filter(fn (WorkerType $wt) => $wt->category === WorkerType::CATEGORY_MANAGEMENT)->values();
-        $departmentTypes = $officeTypes->filter(fn (WorkerType $wt) => $wt->category !== WorkerType::CATEGORY_MANAGEMENT)->values();
+        $directorNodes = [];
+        $deputyDirectorNodes = [];
+        $otherNodes = [];
 
-        $managementNodes = $managementTypes->map(function (WorkerType $wt) use ($officeEmployees) {
-            return $this->makeRoleNode($wt, $this->employeesForRole($officeEmployees, $wt));
-        })->values();
+        foreach ($populatedNodes as $node) {
+            if ($this->isDeputyDirectorRole($node['name'], $node['slug'])) {
+                $deputyDirectorNodes[] = $node;
+            } elseif ($this->isDirectorRole($node['name'], $node['slug'])) {
+                $directorNodes[] = $node;
+            } else {
+                $otherNodes[] = $node;
+            }
+        }
 
-        $departmentNodes = $departmentTypes->map(function (WorkerType $wt) use ($officeEmployees) {
-            return $this->makeRoleNode($wt, $this->employeesForRole($officeEmployees, $wt));
-        })->values();
+        // Digər vəzifələr içində köməkçi / müavinləri birbaşa öz rəhbər vəzifəsinin altına bağla
+        // Məs: Mühasib -> Mühasib köməkçisi, HR -> HR köməkçisi
+        $departmentTree = $this->nestSubordinateNodes($otherNodes);
 
-        // Ofis işçisi olub ofis vəzifəsi seçilməyənlər (heç kim gizlənməsin)
-        $coveredIds = $managementNodes->merge($departmentNodes)
-            ->flatMap(fn (array $node) => $node['employees']->pluck('id'))
-            ->unique();
+        // Direktor köməkçisi varsa, Direktorun altına bağla (Direktor yoxdursa departament sırasına qalsın)
+        if (!empty($directorNodes)) {
+            $remainingDepartments = [];
+            foreach ($departmentTree as $node) {
+                if ($this->isDirectorAssistantRole($node['name'], $node['slug'])) {
+                    $directorNodes[0]['children'][] = $node;
+                } else {
+                    $remainingDepartments[] = $node;
+                }
+            }
+            $departmentTree = $remainingDepartments;
+        }
 
         $unassigned = $officeEmployees
-            ->reject(fn (Employee $e) => $coveredIds->contains($e->id))
+            ->filter(fn (Employee $e) => $e->workerTypes->isEmpty())
             ->values();
 
-        $vacantCount = $managementNodes->where('is_vacant', true)->count()
-            + $departmentNodes->where('is_vacant', true)->count();
-
         return [
-            'management_nodes' => $managementNodes,
-            'department_nodes' => $departmentNodes,
+            'directors' => $directorNodes,
+            'deputy_directors' => $deputyDirectorNodes,
+            'departments' => $departmentTree,
             'unassigned' => $unassigned,
-            'vacant_count' => $vacantCount,
         ];
     }
 
     /**
-     * Filial üzrə dinamik sxem strukturu (Kurator -> İdarəetmə -> Əməliyyat & Dəstək komandası).
+     * Filial üzrə dinamik iyerarxik sxem:
+     * 1) Kurator (varsa)
+     * 2) Administrator (varsa)
+     * 3) Digər aktiv filial vəzifələri (köməkçi/müavinlər tabe olduqları kartın altında)
      */
-    protected function buildBranchChart(AttendanceBranch $branch, Collection $workerTypes, Collection $branchEmployees): array
+    protected function buildBranchChart(AttendanceBranch $branch, Collection $branchEmployees): array
     {
-        $branchTypes = $workerTypes->filter(
-            fn (WorkerType $wt) => in_array($wt->scope, [WorkerType::SCOPE_BRANCH, WorkerType::SCOPE_BOTH], true)
-        )->values();
+        $populatedNodes = $this->collectPopulatedRoleNodes($branchEmployees);
 
-        $curatorType = $branchTypes->first(
-            fn (WorkerType $wt) => $wt->slug === 'kurator' || mb_strtolower($wt->name) === 'kurator'
-        );
+        $curatorNodes = [];
+        $adminNodes = [];
+        $teamNodes = [];
 
-        $curatorEmployees = $curatorType
-            ? $this->employeesForRole($branchEmployees, $curatorType)
-            : $branchEmployees->filter(fn (Employee $e) => $this->hasRoleSlug($e, 'kurator'))->values();
-
-        $curatorNode = [
-            'title' => $curatorType?->name ?? 'Kurator',
-            'slug' => 'kurator',
-            'requires_game' => false,
-            'employees' => $curatorEmployees,
-            'is_vacant' => $curatorEmployees->isEmpty(),
-        ];
-
-        // Filial İdarəetməsi (Administrator, Supervayzer, Koordinator və s. — Kurator xaric)
-        $managementTypes = $branchTypes->filter(function (WorkerType $wt) use ($curatorType) {
-            if ($curatorType && $wt->id === $curatorType->id) {
-                return false;
+        foreach ($populatedNodes as $node) {
+            $norm = $this->normalizeText($node['name'] . ' ' . $node['slug']);
+            if ($node['slug'] === 'kurator' || str_contains($norm, 'kurator')) {
+                if ($this->extractSubordinateParentBase($node['name']) !== null) {
+                    $teamNodes[] = $node;
+                } else {
+                    $curatorNodes[] = $node;
+                }
+            } elseif ($node['slug'] === 'administrator' || $this->normalizeText($node['name']) === 'administrator') {
+                $adminNodes[] = $node;
+            } else {
+                $teamNodes[] = $node;
             }
-            return $wt->category === WorkerType::CATEGORY_MANAGEMENT;
-        })->values();
+        }
 
-        $managementNodes = $managementTypes->map(function (WorkerType $wt) use ($branchEmployees) {
-            return $this->makeRoleNode($wt, $this->employeesForRole($branchEmployees, $wt));
-        })->values();
+        // Köməkçi/müavinləri tabe olduqları vəzifənin altına yerləşdir
+        $allTeamCandidates = $teamNodes;
+        $remainingAfterTopMatch = [];
+        foreach ($allTeamCandidates as $node) {
+            $base = $this->extractSubordinateParentBase($node['name']);
+            if ($base !== null && !empty($curatorNodes) && $this->matchesParentRole($base, $curatorNodes[0]['name'])) {
+                $curatorNodes[0]['children'][] = $node;
+            } elseif ($base !== null && !empty($adminNodes) && $this->matchesParentRole($base, $adminNodes[0]['name'])) {
+                $adminNodes[0]['children'][] = $node;
+            } else {
+                $remainingAfterTopMatch[] = $node;
+            }
+        }
 
-        // Əməliyyat və Dəstək komandaları (Resepşn, Hostes, Operator, Aktyor/Aktrisa, Xadimə)
-        $teamTypes = $branchTypes->filter(
-            fn (WorkerType $wt) => $wt->category !== WorkerType::CATEGORY_MANAGEMENT
-        )->values();
-
-        $teamNodes = $teamTypes->map(function (WorkerType $wt) use ($branchEmployees) {
-            return $this->makeRoleNode($wt, $this->employeesForRole($branchEmployees, $wt));
-        })->filter(fn (array $node) => !$node['is_vacant'])->values();
-
-        // Hər hansı aktiv filial işçisinin vəzifəsi yuxarıdakı heç bir kateqoriyaya düşməyibsə
-        $coveredIds = collect([$curatorNode])
-            ->merge($managementNodes)
-            ->merge($teamNodes)
-            ->flatMap(fn (array $node) => $node['employees']->pluck('id'))
-            ->unique();
+        $nestedTeams = $this->nestSubordinateNodes($remainingAfterTopMatch);
 
         $unassigned = $branchEmployees
-            ->reject(fn (Employee $e) => $coveredIds->contains($e->id))
+            ->filter(fn (Employee $e) => $e->workerTypes->isEmpty())
             ->values();
-
-        // Açar vakant sayı: Kurator + Administrator
-        $adminNode = $managementNodes->firstWhere('slug', 'administrator');
-        $vacantCount = ($curatorNode['is_vacant'] ? 1 : 0)
-            + ($adminNode && $adminNode['is_vacant'] ? 1 : 0);
 
         return [
             'branch' => $branch,
-            'curator_node' => $curatorNode,
-            'management_nodes' => $managementNodes,
-            'team_nodes' => $teamNodes,
+            'curators' => $curatorNodes,
+            'admins' => $adminNodes,
+            'teams' => $nestedTeams,
             'unassigned' => $unassigned,
-            'vacant_count' => $vacantCount,
         ];
     }
 
-    protected function employeesForRole(Collection $employees, WorkerType $workerType): Collection
+    /**
+     * Verilmiş aktiv işçilərin sahib olduğu vəzifələri toplayır (yalnız ≥ 1 işçisi olanlar).
+     */
+    protected function collectPopulatedRoleNodes(Collection $employees): array
     {
-        return $employees->filter(function (Employee $e) use ($workerType) {
-            return $e->workerTypes->contains('id', $workerType->id);
-        })->sortBy([
-            fn (Employee $a, Employee $b) => (int) $a->is_intern <=> (int) $b->is_intern,
-            fn (Employee $a, Employee $b) => strcmp($a->full_name, $b->full_name),
-        ])->values();
-    }
+        $roleMap = [];
 
-    protected function makeRoleNode(WorkerType $wt, Collection $employees): array
-    {
-        $title = $wt->name;
-        if (!empty($wt->female_name) && $wt->female_name !== $wt->name) {
-            $title = $wt->name . ' / ' . $wt->female_name;
+        foreach ($employees as $emp) {
+            foreach ($emp->workerTypes as $wt) {
+                if (!$wt->is_active) {
+                    continue;
+                }
+                if (!isset($roleMap[$wt->id])) {
+                    $title = $wt->name;
+                    if (!empty($wt->female_name) && $wt->female_name !== $wt->name) {
+                        $title = $wt->name . ' / ' . $wt->female_name;
+                    }
+                    $roleMap[$wt->id] = [
+                        'id' => $wt->id,
+                        'name' => $wt->name,
+                        'title' => $title,
+                        'slug' => $wt->slug,
+                        'category' => $wt->category,
+                        'sort_order' => (int) $wt->tabel_sort_order,
+                        'requires_game' => (bool) $wt->requires_game,
+                        'employees' => collect(),
+                        'children' => [],
+                    ];
+                }
+                $roleMap[$wt->id]['employees']->push($emp);
+            }
         }
 
-        return [
-            'id' => $wt->id,
-            'title' => $title,
-            'slug' => $wt->slug,
-            'category' => $wt->category,
-            'requires_game' => (bool) $wt->requires_game,
-            'employees' => $employees,
-            'is_vacant' => $employees->isEmpty(),
-        ];
+        // Hər vəzifə daxilində işçiləri sırala (daimi əvvəl, sonra stajor; ad üzrə)
+        foreach ($roleMap as &$node) {
+            $node['employees'] = $node['employees']
+                ->unique('id')
+                ->sortBy([
+                    fn (Employee $a, Employee $b) => (int) $a->is_intern <=> (int) $b->is_intern,
+                    fn (Employee $a, Employee $b) => strcmp($a->full_name, $b->full_name),
+                ])
+                ->values();
+        }
+        unset($node);
+
+        usort($roleMap, function (array $a, array $b) {
+            return [$a['sort_order'], $a['name']] <=> [$b['sort_order'], $b['name']];
+        });
+
+        return array_values($roleMap);
+    }
+
+    /**
+     * "X köməkçisi" / "X müavini" / "X asistenti" vəzifələrini avtomatik olaraq "X" kartının altına bağlayır.
+     */
+    protected function nestSubordinateNodes(array $nodes): array
+    {
+        $byId = [];
+        foreach ($nodes as $node) {
+            $byId[$node['id']] = $node;
+        }
+
+        $attachedIds = [];
+
+        foreach ($nodes as $child) {
+            $base = $this->extractSubordinateParentBase($child['name']);
+            if ($base === null) {
+                continue;
+            }
+
+            foreach ($byId as $parentId => $parent) {
+                if ($parentId === $child['id']) {
+                    continue;
+                }
+                // Başqa bir köməkçiyə deyil, əsas vəzifəyə bağla
+                if ($this->extractSubordinateParentBase($parent['name']) !== null) {
+                    continue;
+                }
+                if ($this->matchesParentRole($base, $parent['name'])) {
+                    $byId[$parentId]['children'][] = $child;
+                    $attachedIds[$child['id']] = true;
+                    break;
+                }
+            }
+        }
+
+        $roots = [];
+        foreach ($byId as $id => $node) {
+            if (!isset($attachedIds[$id])) {
+                $roots[] = $node;
+            }
+        }
+
+        return $roots;
+    }
+
+    /**
+     * Vəzifə adı "... köməkçisi", "... müavini" və ya "... asistenti" formadadırsa, əsas vəzifə kökünü qaytarır.
+     */
+    protected function extractSubordinateParentBase(string $roleName): ?string
+    {
+        $norm = $this->normalizeText($roleName);
+        if (preg_match('/^(.+?)\s+(komekcisi|komekci|muavini|muavin|asistenti|asistent|assistant)$/u', $norm, $m)) {
+            return trim($m[1]);
+        }
+
+        return null;
+    }
+
+    /**
+     * Çıxarılan kök adın (məs. "muhasib" və ya "muhasibin") ana vəzifə adına ("muhasib") uyğunluğunu yoxlayır.
+     */
+    protected function matchesParentRole(string $subBase, string $parentName): bool
+    {
+        $parentNorm = $this->normalizeText($parentName);
+        if ($subBase === $parentNorm) {
+            return true;
+        }
+
+        // Azərbaycan dilində yiyəlik hal şəkilçilərini çıxar (məs: "muhasibin" -> "muhasib", "direktorun" -> "direktor")
+        $stripped = preg_replace('/(nin|nun|in|un)$/u', '', $subBase);
+        if ($stripped !== '' && $stripped === $parentNorm) {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function isDirectorRole(string $name, string $slug): bool
+    {
+        if ($this->isDeputyDirectorRole($name, $slug) || $this->isDirectorAssistantRole($name, $slug)) {
+            return false;
+        }
+
+        $norm = $this->normalizeText($name . ' ' . $slug);
+        return (bool) preg_match('/\b(direktor|direktorlar|director|tesisc|sedr)\b/u', $norm);
+    }
+
+    protected function isDeputyDirectorRole(string $name, string $slug): bool
+    {
+        $norm = $this->normalizeText($name . ' ' . $slug);
+        return (str_contains($norm, 'direktor') || str_contains($norm, 'director'))
+            && str_contains($norm, 'muavin');
+    }
+
+    protected function isDirectorAssistantRole(string $name, string $slug): bool
+    {
+        $norm = $this->normalizeText($name . ' ' . $slug);
+        return (str_contains($norm, 'direktor') || str_contains($norm, 'director'))
+            && (str_contains($norm, 'komekci') || str_contains($norm, 'asistent'));
+    }
+
+    protected function isOfficeBranch(AttendanceBranch $branch): bool
+    {
+        $name = $this->normalizeText($branch->name);
+        $slug = $this->normalizeText($branch->slug ?? '');
+
+        return in_array($name, ['ofis', 'bas ofis', 'office', 'head office'], true)
+            || in_array($slug, ['ofis', 'bas-ofis', 'bas ofis', 'office'], true);
     }
 
     protected function hasRoleSlug(Employee $employee, string $slug): bool
     {
         return $employee->workerTypes->contains(
-            fn (WorkerType $wt) => $wt->slug === $slug || mb_strtolower($wt->name) === $slug
+            fn (WorkerType $wt) => $wt->slug === $slug || $this->normalizeText($wt->name) === $slug
         );
+    }
+
+    protected function normalizeText(string $value): string
+    {
+        $value = mb_strtolower(trim($value), 'UTF-8');
+        $map = [
+            'ə' => 'e', 'ı' => 'i', 'ö' => 'o', 'ü' => 'u',
+            'ğ' => 'g', 'ş' => 's', 'ç' => 'c', 'İ' => 'i',
+            '-' => ' ', '_' => ' ',
+        ];
+        $value = strtr($value, $map);
+        return trim(preg_replace('/\s+/', ' ', $value));
     }
 }

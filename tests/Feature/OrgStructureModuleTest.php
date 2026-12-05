@@ -31,8 +31,15 @@ class OrgStructureModuleTest extends TestCase
         $this->directorUser->assignRole('Director');
     }
 
-    public function test_structure_builds_dynamically_from_active_branches_and_only_active_employees(): void
+    public function test_structure_shows_only_populated_roles_with_executive_and_assistant_hierarchy(): void
     {
+        $officeBranch = AttendanceBranch::create([
+            'name' => 'Ofis',
+            'slug' => 'ofis',
+            'qr_token' => 'token-ofis-dyn',
+            'is_active' => true,
+        ]);
+
         $activeBranch = AttendanceBranch::create([
             'name' => '28 Mall Filialı',
             'slug' => '28-mall',
@@ -40,20 +47,71 @@ class OrgStructureModuleTest extends TestCase
             'is_active' => true,
         ]);
 
-        $inactiveBranch = AttendanceBranch::create([
+        AttendanceBranch::create([
             'name' => 'Bağlı Filial',
             'slug' => 'bagli-filial',
             'qr_token' => 'token-bagli-dyn',
             'is_active' => false,
         ]);
 
-        $kuratorType = WorkerType::create([
-            'name' => 'Kurator',
-            'slug' => 'kurator',
-            'short_code' => 'kur',
-            'scope' => WorkerType::SCOPE_BRANCH,
+        $directorType = WorkerType::create([
+            'name' => 'Direktor',
+            'slug' => 'direktor',
+            'short_code' => 'dir',
+            'scope' => WorkerType::SCOPE_OFFICE,
             'category' => WorkerType::CATEGORY_MANAGEMENT,
-            'tabel_sort_order' => 10,
+            'tabel_sort_order' => 95,
+            'is_active' => true,
+        ]);
+
+        $deputyDirType = WorkerType::create([
+            'name' => 'Direktor Müavini',
+            'slug' => 'direktor-muavini',
+            'short_code' => 'dir-m',
+            'scope' => WorkerType::SCOPE_OFFICE,
+            'category' => WorkerType::CATEGORY_MANAGEMENT,
+            'tabel_sort_order' => 100,
+            'is_active' => true,
+        ]);
+
+        $hrType = WorkerType::create([
+            'name' => 'HR',
+            'slug' => 'hr',
+            'short_code' => 'hr',
+            'scope' => WorkerType::SCOPE_OFFICE,
+            'category' => WorkerType::CATEGORY_MANAGEMENT,
+            'tabel_sort_order' => 105,
+            'is_active' => true,
+        ]);
+
+        $muhasibType = WorkerType::create([
+            'name' => 'Mühasib',
+            'slug' => 'muhasib',
+            'short_code' => 'müh',
+            'scope' => WorkerType::SCOPE_OFFICE,
+            'category' => WorkerType::CATEGORY_SUPPORT,
+            'tabel_sort_order' => 110,
+            'is_active' => true,
+        ]);
+
+        $muhasibAsstType = WorkerType::create([
+            'name' => 'Mühasib köməkçisi',
+            'slug' => 'muhasib-komekcisi',
+            'short_code' => 'müh-k',
+            'scope' => WorkerType::SCOPE_OFFICE,
+            'category' => WorkerType::CATEGORY_SUPPORT,
+            'tabel_sort_order' => 115,
+            'is_active' => true,
+        ]);
+
+        // Boş ofis vəzifəsi — heç bir aktiv işçisi yoxdur, sxemdə GÖRÜNMƏMƏLİDİR
+        WorkerType::create([
+            'name' => 'Auditor',
+            'slug' => 'auditor',
+            'short_code' => 'aud',
+            'scope' => WorkerType::SCOPE_OFFICE,
+            'category' => WorkerType::CATEGORY_SUPPORT,
+            'tabel_sort_order' => 120,
             'is_active' => true,
         ]);
 
@@ -77,88 +135,69 @@ class OrgStructureModuleTest extends TestCase
             'is_active' => true,
         ]);
 
-        $hrOfficeType = WorkerType::create([
-            'name' => 'HR',
-            'slug' => 'hr',
-            'short_code' => 'hr',
-            'scope' => WorkerType::SCOPE_OFFICE,
-            'category' => WorkerType::CATEGORY_MANAGEMENT,
-            'tabel_sort_order' => 105,
-            'is_active' => true,
-        ]);
+        // Aktiv ofis işçiləri
+        $dirEmp = Employee::create(['first_name' => 'Rəşad', 'last_name' => 'Direktorov', 'full_name' => 'Rəşad Direktorov', 'status' => 'active']);
+        $dirEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $dirEmp->workerTypes()->attach($directorType->id, ['is_primary' => true]);
 
-        // Aktiv ofis işçisi
-        $officeEmp = Employee::create([
-            'first_name' => 'Gülnur',
-            'last_name' => 'Mirzəyeva',
-            'full_name' => 'Gülnur Mirzəyeva',
-            'status' => 'active',
-        ]);
-        $officeEmp->workerTypes()->attach($hrOfficeType->id, ['is_primary' => true]);
+        $deputyEmp = Employee::create(['first_name' => 'Nihad', 'last_name' => 'Müavinov', 'full_name' => 'Nihad Müavinov', 'status' => 'active']);
+        $deputyEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $deputyEmp->workerTypes()->attach($deputyDirType->id, ['is_primary' => true]);
 
-        // Aktiv filial işçisi (çoxvəzifəli: Administrator + Resepşn)
-        $activeBranchEmp = Employee::create([
-            'first_name' => 'Amin',
-            'last_name' => 'Əsgərov',
-            'full_name' => 'Amin Əsgərov',
-            'status' => 'active',
-        ]);
-        $activeBranchEmp->branches()->attach($activeBranch->id, ['is_primary' => true]);
-        $activeBranchEmp->workerTypes()->attach([
+        $hrEmp = Employee::create(['first_name' => 'Röya', 'last_name' => 'İsmayılova', 'full_name' => 'Röya İsmayılova', 'status' => 'active']);
+        $hrEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $hrEmp->workerTypes()->attach($hrType->id, ['is_primary' => true]);
+
+        $muhasibEmp = Employee::create(['first_name' => 'Aytən', 'last_name' => 'Abışova', 'full_name' => 'Aytən Abışova', 'status' => 'active']);
+        $muhasibEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $muhasibEmp->workerTypes()->attach($muhasibType->id, ['is_primary' => true]);
+
+        $asstEmp = Employee::create(['first_name' => 'Turanə', 'last_name' => 'Muxtarova', 'full_name' => 'Turanə Muxtarova', 'status' => 'active']);
+        $asstEmp->branches()->attach($officeBranch->id, ['is_primary' => true]);
+        $asstEmp->workerTypes()->attach($muhasibAsstType->id, ['is_primary' => true]);
+
+        // Filial işçisi + işdən çıxmış işçi
+        $branchEmp = Employee::create(['first_name' => 'Amin', 'last_name' => 'Əsgərov', 'full_name' => 'Amin Əsgərov', 'status' => 'active']);
+        $branchEmp->branches()->attach($activeBranch->id, ['is_primary' => true]);
+        $branchEmp->workerTypes()->attach([
             $adminType->id => ['is_primary' => true],
             $resType->id => ['is_primary' => false],
         ]);
 
-        // İşdən çıxmış və deaktiv işçilər — strukturda GÖRÜNMƏMƏLİDİR
-        $dismissedEmp = Employee::create([
-            'first_name' => 'Köhnə',
-            'last_name' => 'İşçi',
-            'full_name' => 'Köhnə İşçi',
-            'status' => 'dismissed',
-        ]);
+        $dismissedEmp = Employee::create(['first_name' => 'Köhnə', 'last_name' => 'İşçi', 'full_name' => 'Köhnə İşçi', 'status' => 'dismissed']);
         $dismissedEmp->branches()->attach($activeBranch->id, ['is_primary' => true]);
-        $dismissedEmp->workerTypes()->attach($kuratorType->id, ['is_primary' => true]);
+        $dismissedEmp->workerTypes()->attach($resType->id, ['is_primary' => true]);
 
-        $inactiveEmp = Employee::create([
-            'first_name' => 'Deaktiv',
-            'last_name' => 'İşçi',
-            'full_name' => 'Deaktiv İşçi',
-            'status' => 'inactive',
-        ]);
-        $inactiveEmp->branches()->attach($activeBranch->id, ['is_primary' => true]);
-        $inactiveEmp->workerTypes()->attach($resType->id, ['is_primary' => true]);
-
-        // 1. Bütün qrup baxışı
-        $allResp = $this->actingAs($this->hrUser)->get(route('structure.index'));
-        $allResp->assertOk()
-            ->assertSee('Portal Games')
-            ->assertSee('Gülnur Mirzəyeva')
+        // 1. Bütün qrup baxışı: Direktor -> Direktor Müavini -> Digər vəzifələr; boş Auditor görünməməlidir
+        $resp = $this->actingAs($this->hrUser)->get(route('structure.index'));
+        $resp->assertOk()
+            ->assertSeeInOrder(['Rəşad Direktorov', 'Nihad Müavinov', 'Röya İsmayılova', 'Aytən Abışova', 'Turanə Muxtarova'])
             ->assertSee('28 Mall Filialı')
+            ->assertDontSee('Auditor')
+            ->assertDontSee('vakant')
             ->assertDontSee('Bağlı Filial')
-            ->assertDontSee('Köhnə İşçi')
-            ->assertDontSee('Deaktiv İşçi');
+            ->assertDontSee('Köhnə İşçi');
 
-        // 2. Filial sxemi baxışı (Director da görə bilməlidir)
+        // Mühasib köməkçisi birbaşa Mühasib kartının uşağı kimi qurulmalıdır
+        $officeChart = $resp->viewData('officeChart');
+        $muhasibNode = collect($officeChart['departments'])->firstWhere('slug', 'muhasib');
+        $this->assertNotNull($muhasibNode);
+        $this->assertCount(1, $muhasibNode['children']);
+        $this->assertSame('muhasib-komekcisi', $muhasibNode['children'][0]['slug']);
+        // Mühasib köməkçisi üst sırada ayrıca dayanmamalıdır
+        $this->assertNull(collect($officeChart['departments'])->firstWhere('slug', 'muhasib-komekcisi'));
+
+        // "Ofis" filialı aşağıdakı Filiallar siyahısında dublikat olmamalıdır
+        $branchSummaries = $resp->viewData('branchSummaries');
+        $this->assertCount(1, $branchSummaries);
+        $this->assertSame('28 Mall Filialı', $branchSummaries->first()['branch']->name);
+
+        // 2. Filial sxemi (Director baxışı, boş Kurator yoxdursa göstərilməməlidir)
         $branchResp = $this->actingAs($this->directorUser)
             ->get(route('structure.index', ['scope' => $activeBranch->id]));
         $branchResp->assertOk()
-            ->assertSee('28 Mall Filialı')
-            ->assertSee('Amin Əsgərov')
-            ->assertSee('vakant') // Kurator işdən çıxdığı üçün vakant görünməlidir
-            ->assertDontSee('Köhnə İşçi')
-            ->assertDontSee('Deaktiv İşçi');
-
-        // 3. Yeni aktiv filial əlavə edildikdə dərhal görünməlidir
-        AttendanceBranch::create([
-            'name' => 'Yeni Nizami Filialı',
-            'slug' => 'yeni-nizami',
-            'qr_token' => 'token-nizami-dyn',
-            'is_active' => true,
-        ]);
-
-        $this->actingAs($this->hrUser)
-            ->get(route('structure.index'))
-            ->assertOk()
-            ->assertSee('Yeni Nizami Filialı');
+            ->assertSeeInOrder(['28 Mall Filialı', 'Administrator', 'Amin Əsgərov', 'Resepşn'])
+            ->assertDontSee('vakant')
+            ->assertDontSee('Köhnə İşçi');
     }
 }
