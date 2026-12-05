@@ -393,4 +393,22 @@ class TabelAndQrPolicyTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_hr_panel_has_access_only_to_dashboard_attendance_and_hr_modules(): void
+    {
+        $hr = $this->createUserWithRole('HR');
+
+        // İcazəli bölmələr: Dashboard, Davamiyyət (QR), HR / İşçilər
+        $this->actingAs($hr)->get(route('dashboard'))->assertOk();
+        $this->actingAs($hr)->get(route('attendance.index'))->assertOk();
+        $this->actingAs($hr)->get(route('employees.index'))->assertOk();
+        $this->actingAs($hr)->get(route('worker-types.index'))->assertOk();
+        $this->actingAs($hr)->get(route('worker-time-types.index'))->assertOk();
+        $this->actingAs($hr)->get(route('tabel.index'))->assertOk();
+
+        // Qadağan olunmuş bölmələr: Mühasibatlıq, Xərclər, CRM
+        $this->actingAs($hr)->get(route('accounting.index'))->assertForbidden();
+        $this->actingAs($hr)->get(route('expenses.index'))->assertForbidden();
+        $this->actingAs($hr)->get(route('crm.index'))->assertForbidden();
+    }
 }

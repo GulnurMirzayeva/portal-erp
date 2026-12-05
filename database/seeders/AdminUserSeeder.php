@@ -66,7 +66,7 @@ class AdminUserSeeder extends Seeder
         );
         $crm->syncRoles(['CRM']);
 
-        // 5. HR: Yalnız Davamiyyət (QR) modulu (eyni Direktor kimi baxış və ixrac hüququ)
+        // 5. HR: Dashboard, Davamiyyət (QR) və HR / İşçilər modulları
         $hr = User::updateOrCreate(
             ['email' => 'hr@portal.land'],
             [
