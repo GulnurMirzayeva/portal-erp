@@ -768,7 +768,7 @@
 </div>
 @endsection
 
-@push('js')
+@push('scripts')
 <script>
 function toggleTimeTypeStatus(btn) {
     const url = btn.getAttribute('data-toggle-url');

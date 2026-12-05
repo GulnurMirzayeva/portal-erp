@@ -61,6 +61,10 @@ class PermissionSeeder extends Seeder
             'worker-time-types.edit',
             'worker-time-types.delete',
 
+            // Aylıq və Gündəlik Tabel
+            'tabel.view',
+            'tabel.edit',
+
             // Davamiyyət (QR)
             'attendance.view',
             'attendance.export',

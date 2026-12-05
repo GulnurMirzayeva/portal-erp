@@ -621,6 +621,39 @@
                     </div>
                 </label>
 
+                <label class="option-card {{ old('select_shift_on_qr', $workerType->select_shift_on_qr) ? 'active' : '' }}" data-check-card>
+                    <input type="checkbox" name="select_shift_on_qr" id="chkSelectShiftOnQr" value="1" {{ old('select_shift_on_qr', $workerType->select_shift_on_qr) ? 'checked' : '' }}>
+                    <div class="custom-check-indicator">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div>
+                        <div class="opt-title">QR Oxudanda Smen Seçimi Çıxsın</div>
+                        <p class="opt-desc">Açıqdırsa işçi QR-da 1-ci/2-ci smen, Full seçir; bağlıdırsa işçi kartındakı sabit saat işləyir (Ofis üçün).</p>
+                    </div>
+                </label>
+
+                <label class="option-card {{ old('require_late_explanation', $workerType->require_late_explanation) ? 'active' : '' }}" data-check-card>
+                    <input type="checkbox" name="require_late_explanation" id="chkLateExplanation" value="1" {{ old('require_late_explanation', $workerType->require_late_explanation) ? 'checked' : '' }}>
+                    <div class="custom-check-indicator">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div>
+                        <div class="opt-title">Gecikməyə Görə İzahat Tələbi</div>
+                        <p class="opt-desc">Bağışlama vaxtı keçdikdən sonra QR girişdə izahat yazmaq məcburi olsun.</p>
+                    </div>
+                </label>
+
+                <label class="option-card {{ old('require_early_leave_request', $workerType->require_early_leave_request) ? 'active' : '' }}" data-check-card>
+                    <input type="checkbox" name="require_early_leave_request" id="chkEarlyLeave" value="1" {{ old('require_early_leave_request', $workerType->require_early_leave_request) ? 'checked' : '' }}>
+                    <div class="custom-check-indicator">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    </div>
+                    <div>
+                        <div class="opt-title">Tez Çıxmağa Görə İcazə Ərizəsi</div>
+                        <p class="opt-desc">Smen bitmə saatından tez çıxış edərkən QR-da ərizə/səbəb yazmaq məcburi olsun.</p>
+                    </div>
+                </label>
+
                 <label class="option-card {{ old('is_active', $workerType->is_active ?? true) ? 'active' : '' }}" data-check-card>
                     <input type="checkbox" name="is_active" id="chkIsActive" value="1" {{ old('is_active', $workerType->is_active ?? true) ? 'checked' : '' }}>
                     <div class="custom-check-indicator">

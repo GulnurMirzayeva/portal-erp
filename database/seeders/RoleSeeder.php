@@ -50,6 +50,8 @@ class RoleSeeder extends Seeder
               ->orWhere('name', 'attendance.export')
               ->orWhere('name', 'worker-types.view')
               ->orWhere('name', 'worker-time-types.view')
+              ->orWhere('name', 'tabel.view')
+              ->orWhere('name', 'tabel.edit')
               ->orWhere('name', 'employees.view');
         })->get();
         $hrRole = Role::firstOrCreate(['name' => 'HR', 'guard_name' => 'web']);

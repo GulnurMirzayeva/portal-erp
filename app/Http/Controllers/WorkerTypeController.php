@@ -99,6 +99,9 @@ class WorkerTypeController extends Controller
                 'requires_game' => false,
                 'show_in_tabel' => true,
                 'can_substitute' => true,
+                'select_shift_on_qr' => true,
+                'require_late_explanation' => false,
+                'require_early_leave_request' => false,
                 'tabel_sort_order' => $nextOrder > 10 ? $nextOrder : 10,
                 'default_pay_model' => 'per_shift',
                 'badge_color' => '#107c41',
@@ -187,6 +190,30 @@ class WorkerTypeController extends Controller
     }
 
     /**
+     * Vəzifənin QR/İzahat/Ərizə açarlarından birini 1 kliklə yandırıb-söndürür.
+     */
+    public function togglePolicy(Request $request, WorkerType $workerType): JsonResponse
+    {
+        $validated = $request->validate([
+            'field' => ['required', Rule::in([
+                'select_shift_on_qr',
+                'require_late_explanation',
+                'require_early_leave_request',
+            ])],
+        ]);
+
+        $field = $validated['field'];
+        $newValue = !$workerType->{$field};
+        $workerType->update([$field => $newValue]);
+
+        return response()->json([
+            'success' => true,
+            'field' => $field,
+            'value' => $newValue,
+        ]);
+    }
+
+    /**
      * İşçi tipini silir.
      */
     public function destroy(WorkerType $workerType): RedirectResponse
@@ -252,6 +279,9 @@ class WorkerTypeController extends Controller
         $requiresGame = $request->boolean('requires_game');
         $showInTabel = $request->boolean('show_in_tabel');
         $canSubstitute = $request->boolean('can_substitute');
+        $selectShiftOnQr = $request->boolean('select_shift_on_qr');
+        $requireLateExplanation = $request->boolean('require_late_explanation');
+        $requireEarlyLeaveRequest = $request->boolean('require_early_leave_request');
         $isActive = $request->boolean('is_active');
 
         if ($canHaveIntern && (!$isBonusEligible || $validated['category'] !== WorkerType::CATEGORY_OPERATIONAL)) {
@@ -318,6 +348,9 @@ class WorkerTypeController extends Controller
             'requires_game' => $requiresGame,
             'show_in_tabel' => $showInTabel,
             'can_substitute' => $canSubstitute,
+            'select_shift_on_qr' => $selectShiftOnQr,
+            'require_late_explanation' => $requireLateExplanation,
+            'require_early_leave_request' => $requireEarlyLeaveRequest,
             'sale_slot_key' => $isBonusEligible ? ($validated['sale_slot_key'] ?? null) : null,
             'tabel_sort_order' => (int) $validated['tabel_sort_order'],
             'default_pay_model' => $validated['default_pay_model'],

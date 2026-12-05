@@ -565,7 +565,7 @@
     </div>
 </div>
 
-@push('js')
+@push('scripts')
 <script>
 const isEditMode = {{ $isEdit ? 'true' : 'false' }};
 

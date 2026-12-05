@@ -29,6 +29,9 @@ class Employee extends Model
         'hire_date',
         'dismissal_date',
         'requires_qr',
+        'work_start_time',
+        'work_end_time',
+        'grace_period_minutes',
         'registered_device_uuid',
         'note',
     ];
@@ -38,6 +41,7 @@ class Employee extends Model
         return [
             'is_intern' => 'boolean',
             'requires_qr' => 'boolean',
+            'grace_period_minutes' => 'integer',
             'hire_date' => 'date',
             'dismissal_date' => 'date',
         ];
@@ -106,6 +110,56 @@ class Employee extends Model
     public function statusHistories(): HasMany
     {
         return $this->hasMany(EmployeeStatusHistory::class, 'employee_id')->latest('effective_date');
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(EmployeeSchedule::class, 'employee_id');
+    }
+
+    /**
+     * İşçinin əsas vəzifəsini (yüklü münasibətdən) qaytarır.
+     */
+    public function resolvedPrimaryRole(): ?WorkerType
+    {
+        $types = $this->relationLoaded('workerTypes') ? $this->workerTypes : $this->workerTypes()->get();
+        return $types->firstWhere('pivot.is_primary', true) ?: $types->first();
+    }
+
+    /**
+     * İşçinin Kurator vəzifəsində olub-olmadığını yoxlayır.
+     */
+    public function isCurator(): bool
+    {
+        $types = $this->relationLoaded('workerTypes') ? $this->workerTypes : $this->workerTypes()->get();
+        return $types->contains(fn (WorkerType $t) => $t->slug === 'kurator' || mb_strtolower($t->name) === 'kurator');
+    }
+
+    /**
+     * QR oxudanda işçi smen seçməlidirmi? (Vəzifə qaydasına əsasən)
+     */
+    public function shouldSelectShiftOnQr(): bool
+    {
+        $primary = $this->resolvedPrimaryRole();
+        return $primary ? (bool) $primary->select_shift_on_qr : true;
+    }
+
+    /**
+     * Gecikməyə görə izahat tələb olunurmu? (Vəzifə qaydasına əsasən)
+     */
+    public function requiresLateExplanation(): bool
+    {
+        $primary = $this->resolvedPrimaryRole();
+        return $primary ? (bool) $primary->require_late_explanation : false;
+    }
+
+    /**
+     * Tez çıxmağa görə icazə ərizəsi tələb olunurmu? (Vəzifə qaydasına əsasən)
+     */
+    public function requiresEarlyLeaveRequest(): bool
+    {
+        $primary = $this->resolvedPrimaryRole();
+        return $primary ? (bool) $primary->require_early_leave_request : false;
     }
 
     /**

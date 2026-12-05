@@ -597,6 +597,21 @@
                     @endforeach
                 </div>
             </div>
+
+            <div class="form-grid-3" style="margin-top: 8px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
+                <div class="form-field-group">
+                    <label class="att-field-label">Sabit Başlama Saatı (Ofis / Smensiz)</label>
+                    <input type="time" name="work_start_time" value="{{ old('work_start_time', $employee->work_start_time) }}" class="att-input-standard">
+                </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">Sabit Bitmə Saatı (Ofis / Smensiz)</label>
+                    <input type="time" name="work_end_time" value="{{ old('work_end_time', $employee->work_end_time) }}" class="att-input-standard">
+                </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">Bağışlama Vaxtı (Dəqiqə)</label>
+                    <input type="number" name="grace_period_minutes" value="{{ old('grace_period_minutes', $employee->grace_period_minutes) }}" class="att-input-standard" min="0" max="240" placeholder="15">
+                </div>
+            </div>
         </div>
     </div>
 

@@ -36,6 +36,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\TabelController;
 use App\Http\Controllers\WorkerTimeTypeController;
 use App\Http\Controllers\WorkerTypeController;
 use App\Services\PortalWebsiteService;
@@ -175,6 +176,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/{workerType}/toggle', [WorkerTypeController::class, 'toggleStatus'])
             ->middleware('role_or_permission:Admin|worker-types.edit')
             ->name('toggle');
+        Route::patch('/{workerType}/policy', [WorkerTypeController::class, 'togglePolicy'])
+            ->middleware('role_or_permission:Admin|HR|worker-types.edit')
+            ->name('toggle-policy');
         Route::delete('/{workerType}', [WorkerTypeController::class, 'destroy'])
             ->middleware('role_or_permission:Admin|worker-types.delete')
             ->name('destroy');
@@ -203,6 +207,19 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{workerTimeType}', [WorkerTimeTypeController::class, 'destroy'])
             ->middleware('role_or_permission:Admin|HR|worker-time-types.delete')
             ->name('destroy');
+    });
+
+    // HR & İşçilər: Aylıq və Gündəlik Tabel
+    Route::prefix('hr/tabel')->name('tabel.')->group(function () {
+        Route::get('/', [TabelController::class, 'index'])
+            ->middleware('role_or_permission:Admin|Director|HR|tabel.view')
+            ->name('index');
+        Route::post('/cell', [TabelController::class, 'saveCell'])
+            ->middleware('role_or_permission:Admin|HR|tabel.edit')
+            ->name('save-cell');
+        Route::patch('/logs/{log}/review', [TabelController::class, 'reviewLog'])
+            ->middleware('role_or_permission:Admin|HR|tabel.edit')
+            ->name('review-log');
     });
 
     // HR & İşçilər: Vahid İşçi Kartotekası

@@ -38,6 +38,44 @@ class AttendanceWorker extends Model
     }
 
     /**
+     * Bu QR işçisinə uyğun ERP Employee kartını tapır.
+     */
+    public function resolveEmployee(): ?Employee
+    {
+        if ($this->portal_worker_id) {
+            $emp = Employee::with(['workerTypes', 'branches', 'games'])
+                ->where(function ($q) {
+                    $q->where('id', $this->portal_worker_id)
+                      ->orWhere('portal_worker_id', $this->portal_worker_id);
+                })
+                ->first();
+            if ($emp) {
+                return $emp;
+            }
+        }
+
+        if ($this->phone) {
+            return Employee::with(['workerTypes', 'branches', 'games'])
+                ->where('phone', $this->phone)
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * İşçinin son uğurlu logunu qaytarır.
+     */
+    public function lastSuccessLog(): ?AttendanceLog
+    {
+        return $this->logs()
+            ->where('status', 'success')
+            ->latest('scanned_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * İşçinin bu gün üçün son qeydiyyatını qaytarır.
      */
     public function todayLastLog()
@@ -50,28 +88,54 @@ class AttendanceWorker extends Model
     }
 
     /**
-     * İşçinin hal-hazırda açıq olan (özü çıxış edənədək bağlı olmayan) giriş logunu qaytarır.
+     * İşçi hazırda qısa müddətlik fasilədədirmi?
      */
-    public function currentCheckInLog(): ?AttendanceLog
+    public function isOnBreak(): bool
     {
-        $lastLog = $this->logs()
-            ->where('status', 'success')
-            ->latest('scanned_at')
-            ->latest('id')
-            ->first();
-
-        if ($lastLog && $lastLog->type === 'check_in') {
-            return $lastLog;
-        }
-
-        return null;
+        $lastLog = $this->lastSuccessLog();
+        return $lastLog && $lastLog->type === 'break_out';
     }
 
     /**
-     * Növbəti gözlənilən hərəkət (check_in yoxsa check_out).
+     * İşçinin hal-hazırda açıq olan (tam çıxış edilməmiş) giriş logunu qaytarır.
+     * Qısa fasilə (break_out / break_in) aktiv olduqda belə ilkin check_in logunu qaytarır.
+     */
+    public function currentCheckInLog(): ?AttendanceLog
+    {
+        $lastLog = $this->lastSuccessLog();
+
+        if (!$lastLog || $lastLog->type === 'check_out') {
+            return null;
+        }
+
+        if ($lastLog->type === 'check_in') {
+            return $lastLog;
+        }
+
+        // break_out və ya break_in vəziyyətindədirsə, həmin sessiyanın check_in logunu tapırıq
+        return $this->logs()
+            ->where('status', 'success')
+            ->where('type', 'check_in')
+            ->latest('scanned_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Növbəti gözlənilən hərəkət (check_in, break_in, yoxsa check_out).
      */
     public function getNextActionAttribute(): string
     {
-        return $this->currentCheckInLog() ? 'check_out' : 'check_in';
+        $lastLog = $this->lastSuccessLog();
+
+        if (!$lastLog || $lastLog->type === 'check_out') {
+            return 'check_in';
+        }
+
+        if ($lastLog->type === 'break_out') {
+            return 'break_in';
+        }
+
+        return 'check_out';
     }
 }

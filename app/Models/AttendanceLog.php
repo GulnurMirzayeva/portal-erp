@@ -12,6 +12,7 @@ class AttendanceLog extends Model
         'worker_name',
         'branch_id',
         'branch_name',
+        'worker_time_type_id',
         'date',
         'type',
         'scanned_at',
@@ -19,6 +20,9 @@ class AttendanceLog extends Model
         'longitude',
         'distance_meters',
         'late_minutes',
+        'early_leave_minutes',
+        'overtime_minutes',
+        'break_minutes',
         'device_uuid',
         'device_model',
         'ip_address',
@@ -26,6 +30,11 @@ class AttendanceLog extends Model
         'status',
         'rejection_reason',
         'rejection_details',
+        'reason',
+        'hr_review_status',
+        'hr_reviewed_by_user_id',
+        'hr_reviewed_at',
+        'hr_review_note',
         'is_violation',
     ];
 
@@ -38,6 +47,10 @@ class AttendanceLog extends Model
             'longitude' => 'float',
             'distance_meters' => 'float',
             'late_minutes' => 'integer',
+            'early_leave_minutes' => 'integer',
+            'overtime_minutes' => 'integer',
+            'break_minutes' => 'integer',
+            'hr_reviewed_at' => 'datetime',
             'is_violation' => 'boolean',
         ];
     }
@@ -50,6 +63,16 @@ class AttendanceLog extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(AttendanceBranch::class, 'branch_id');
+    }
+
+    public function timeType(): BelongsTo
+    {
+        return $this->belongsTo(WorkerTimeType::class, 'worker_time_type_id');
+    }
+
+    public function hrReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'hr_reviewed_by_user_id');
     }
 
     /**

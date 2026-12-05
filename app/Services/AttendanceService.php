@@ -6,6 +6,8 @@ use App\Models\AttendanceBranch;
 use App\Models\AttendanceLog;
 use App\Models\AttendanceSetting;
 use App\Models\AttendanceWorker;
+use App\Models\EmployeeSchedule;
+use App\Models\WorkerTimeType;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -48,10 +50,16 @@ class AttendanceService
         ?string $deviceModel,
         ?string $ipAddress,
         ?string $userAgent,
-        ?string $forceType = null
+        ?string $forceType = null,
+        ?int $workerTimeTypeId = null,
+        ?string $reason = null
     ): array {
         $now = Carbon::now();
         $today = $now->toDateString();
+        $cleanReason = $reason !== null ? trim($reason) : null;
+        if ($cleanReason === '') {
+            $cleanReason = null;
+        }
 
         // 1. Filialı yoxlayırıq
         $branch = AttendanceBranch::where('qr_token', $branchToken)->first();
@@ -94,60 +102,84 @@ class AttendanceService
             ];
         }
 
-        // İşçinin real cari statusunu təyin edirik (Giriş yoxsa Çıxış)
+        // ERP Employee profili və vəzifə əsaslı dinamik qaydalar
+        $employee = $worker->resolveEmployee();
+        $isCurator = $employee ? $employee->isCurator() : false;
+        $selectShiftOnQr = $employee ? $employee->shouldSelectShiftOnQr() : false;
+        $requireLateExp = $employee ? $employee->requiresLateExplanation() : false;
+        $requireEarlyReq = $employee ? $employee->requiresEarlyLeaveRequest() : false;
+
+        // İşçinin real cari statusunu təyin edirik (check_in | check_out | break_out | break_in)
         $currentCheckIn = $worker->currentCheckInLog();
-        $expectedAction = $currentCheckIn ? 'check_out' : 'check_in';
-        $actionType = $forceType ?: $expectedAction;
+        $isOnBreak = $worker->isOnBreak();
 
-        // 2.1. Filial uyğunluğu yoxlanışı: İşçi bir filialda giriş edibsə, çıxışı da yalnız həmin filialdan etməlidir!
+        // 2.1. Filial uyğunluğu yoxlanışı (Kuratorlar gün ərzində bir neçə filialda giriş edə bilər!)
         if ($currentCheckIn && (int) $currentCheckIn->branch_id !== (int) $branch->id) {
-            $checkedInBranchName = $currentCheckIn->branch_name ?: 'digər filial';
-            $details = "İşçi '{$worker->name}' hal-hazırda '{$checkedInBranchName}' filialında aktiv işdədir (Giriş: {$currentCheckIn->scanned_at}). '{$branch->name}' filialından çıxış və ya yeni giriş cəhdi bloklandı.";
+            if ($isCurator && !$isOnBreak) {
+                $currentCheckIn = null;
+            } else {
+                $checkedInBranchName = $currentCheckIn->branch_name ?: 'digər filial';
+                $details = "İşçi '{$worker->name}' hal-hazırda '{$checkedInBranchName}' filialında aktiv işdədir (Giriş: {$currentCheckIn->scanned_at}). '{$branch->name}' filialından çıxış və ya yeni giriş cəhdi bloklandı.";
 
-            $this->logAttempt([
-                'worker_id' => $worker->id,
-                'worker_name' => $worker->name,
-                'branch_id' => $branch->id,
-                'branch_name' => $branch->name,
-                'date' => $today,
-                'type' => $actionType,
-                'scanned_at' => $now,
-                'latitude' => $userLat,
-                'longitude' => $userLng,
-                'distance_meters' => null,
-                'device_uuid' => $deviceUuid,
-                'device_model' => $deviceModel,
-                'ip_address' => $ipAddress,
-                'user_agent' => $userAgent,
-                'status' => 'rejected',
-                'rejection_reason' => 'branch_mismatch',
-                'rejection_details' => $details,
-                'is_violation' => true,
-            ]);
+                $this->logAttempt([
+                    'worker_id' => $worker->id,
+                    'worker_name' => $worker->name,
+                    'branch_id' => $branch->id,
+                    'branch_name' => $branch->name,
+                    'date' => $today,
+                    'type' => $forceType ?: 'check_out',
+                    'scanned_at' => $now,
+                    'latitude' => $userLat,
+                    'longitude' => $userLng,
+                    'distance_meters' => null,
+                    'device_uuid' => $deviceUuid,
+                    'device_model' => $deviceModel,
+                    'ip_address' => $ipAddress,
+                    'user_agent' => $userAgent,
+                    'status' => 'rejected',
+                    'rejection_reason' => 'branch_mismatch',
+                    'rejection_details' => $details,
+                    'is_violation' => true,
+                ]);
 
-            return [
-                'success' => false,
-                'message' => "Siz hal-hazırda \"{$checkedInBranchName}\" filialında işə giriş etmisiniz! İşdən çıxışı yalnız giriş etdiyiniz filialda (\"{$checkedInBranchName}\") qeydə ala bilərsiniz.",
-                'reason' => 'branch_mismatch',
-                'checked_in_branch_id' => $currentCheckIn->branch_id,
-                'checked_in_branch_name' => $checkedInBranchName,
-            ];
+                return [
+                    'success' => false,
+                    'message' => "Siz hal-hazırda \"{$checkedInBranchName}\" filialında işə giriş etmisiniz! İşdən çıxışı yalnız giriş etdiyiniz filialda (\"{$checkedInBranchName}\") qeydə ala bilərsiniz.",
+                    'reason' => 'branch_mismatch',
+                    'checked_in_branch_id' => $currentCheckIn->branch_id,
+                    'checked_in_branch_name' => $checkedInBranchName,
+                ];
+            }
         }
 
-        // 2.2. Köhnə/keşlənmiş brauzer tabından təkrar və ya yanlış vəziyyətli cəhdin qarşısını alırıq
-        if ($forceType && $forceType !== $expectedAction) {
-            $reason = $expectedAction === 'check_out' ? 'already_checked_in' : 'already_checked_out';
-            $message = $expectedAction === 'check_out'
-                ? 'Siz artıq işə giriş etmisiniz! Səhifə cari vəziyyətə uyğun yeniləndi.'
-                : 'Siz artıq işdən çıxış etmisiniz! Yenidən giriş etmək üçün düyməni sıxa bilərsiniz.';
+        $expectedAction = $isOnBreak ? 'break_in' : ($currentCheckIn ? 'check_out' : 'check_in');
+        $actionType = $forceType ?: $expectedAction;
+
+        // 2.2. Qısa ayrılma (break_out / break_in) və köhnə tab yoxlanışı
+        $isValidBreakOut = ($actionType === 'break_out' && $currentCheckIn && !$isOnBreak);
+        if ($forceType && $forceType !== $expectedAction && !$isValidBreakOut) {
+            $reasonCode = $expectedAction === 'check_out' ? 'already_checked_in' : ($expectedAction === 'break_in' ? 'on_break' : 'already_checked_out');
+            $message = match ($expectedAction) {
+                'check_out' => 'Siz artıq işə giriş etmisiniz! Səhifə cari vəziyyətə uyğun yeniləndi.',
+                'break_in' => 'Siz hazırda qısa müddətlik ayrılmadasınız. Əvvəlcə filiala qayıdışı təsdiqləyin.',
+                default => 'Siz artıq işdən çıxış etmisiniz! Yenidən giriş etmək üçün düyməni sıxa bilərsiniz.',
+            };
 
             return [
                 'success' => false,
                 'message' => $message,
-                'reason' => $reason,
+                'reason' => $reasonCode,
                 'next_action' => $expectedAction,
                 'active_checkin_branch_id' => $currentCheckIn?->branch_id,
                 'active_checkin_branch_name' => $currentCheckIn?->branch_name,
+            ];
+        }
+
+        if ($actionType === 'break_out' && !$cleanReason) {
+            return [
+                'success' => false,
+                'message' => 'Zəhmət olmasa filialdan qısa müddətlik ayrılma səbəbini qeyd edin.',
+                'reason' => 'break_reason_required',
             ];
         }
 
@@ -366,17 +398,144 @@ class AttendanceService
             }
         }
 
-        // Gecikmə hesablanması (Əgər tənzimləmələrdə aktivdirsə)
+        // 5.5. Smen, gecikmə, tez çıxma və fasilə hesablanması
+        $timeTypeService = app(WorkerTimeTypeService::class);
+        $isHoliday = $timeTypeService->isHoliday($now);
+        $selectedShift = null;
         $lateMinutes = null;
-        if ($actionType === 'check_in' && AttendanceSetting::get('track_late_arrivals', '0') === '1') {
-            // Əvvəlcə filialın bugünkü iş qrafikini (həftəiçi və ya həftəsonu) götürürük, yoxdursa qlobal saatı
-            $workStartTime = $branch->getTodayWorkStartTime() ?: AttendanceSetting::get('work_start_time', '09:00');
-            $tolerance = (int) AttendanceSetting::get('late_tolerance_minutes', '15');
-            $scheduledThreshold = Carbon::parse($today . ' ' . $workStartTime)->addMinutes($tolerance);
+        $earlyLeaveMinutes = null;
+        $overtimeMinutes = null;
+        $breakMinutes = null;
+        $hrReviewStatus = null;
 
-            if ($now->greaterThan($scheduledThreshold)) {
-                $lateMinutes = (int) abs($now->diffInMinutes(Carbon::parse($today . ' ' . $workStartTime)));
+        if ($actionType === 'check_in') {
+            $branchTimedShifts = $timeTypeService->getEffectiveTypesForBranch($branch->id, true);
+            $alreadyCheckedInToday = AttendanceLog::where('worker_id', $worker->id)
+                ->whereDate('date', $today)
+                ->where('type', 'check_in')
+                ->where('status', 'success')
+                ->exists();
+
+            if ($selectShiftOnQr && $branchTimedShifts->isNotEmpty()) {
+                if ($workerTimeTypeId) {
+                    $selectedShift = WorkerTimeType::find($workerTimeTypeId);
+                } elseif ($isCurator && $alreadyCheckedInToday) {
+                    $firstShiftId = AttendanceLog::where('worker_id', $worker->id)
+                        ->whereDate('date', $today)
+                        ->where('type', 'check_in')
+                        ->where('status', 'success')
+                        ->whereNotNull('worker_time_type_id')
+                        ->value('worker_time_type_id');
+                    $selectedShift = $firstShiftId ? WorkerTimeType::find($firstShiftId) : null;
+                }
+
+                if (!$selectedShift) {
+                    return [
+                        'success' => false,
+                        'message' => 'Zəhmət olmasa iş smeninizi seçin.',
+                        'reason' => 'shift_required',
+                    ];
+                }
+            } elseif ($workerTimeTypeId) {
+                $selectedShift = WorkerTimeType::find($workerTimeTypeId);
             }
+
+            $scheduledStart = null;
+            $graceMinutes = (int) AttendanceSetting::get('late_tolerance_minutes', '15');
+
+            if ($selectedShift && $selectedShift->has_time) {
+                $sched = $selectedShift->resolveScheduleForDate($now, $isHoliday);
+                $scheduledStart = $sched['start_time'] ?? null;
+                $graceMinutes = $selectedShift->grace_period_minutes ?? $graceMinutes;
+            } elseif ($employee && !$selectShiftOnQr && !empty($employee->work_start_time)) {
+                $scheduledStart = $employee->work_start_time;
+                $graceMinutes = $employee->grace_period_minutes ?? $graceMinutes;
+            } elseif (AttendanceSetting::get('track_late_arrivals', '0') === '1') {
+                $scheduledStart = $branch->getTodayWorkStartTime() ?: AttendanceSetting::get('work_start_time', '09:00');
+            }
+
+            // Kurator gün ərzində artıq giriş edibsə, sonrakı filiallarda gecikmə sayılmır
+            $shouldCheckLate = !($isCurator && $alreadyCheckedInToday);
+            if ($shouldCheckLate && $scheduledStart) {
+                $startCarbon = Carbon::parse($today . ' ' . $scheduledStart);
+                $threshold = (clone $startCarbon)->addMinutes($graceMinutes);
+
+                if ($now->greaterThan($threshold)) {
+                    $lateMinutes = (int) abs($now->diffInMinutes($startCarbon));
+                }
+            }
+
+            if ($lateMinutes !== null && $lateMinutes > 0) {
+                if ($requireLateExp && !$cleanReason) {
+                    return [
+                        'success' => false,
+                        'message' => "Siz işə {$lateMinutes} dəqiqə gecikmisiniz (Başlama: {$scheduledStart}, bağışlama: {$graceMinutes} dəq). Girişi təsdiqləmək üçün izahat yazın.",
+                        'reason' => 'late_explanation_required',
+                        'late_minutes' => $lateMinutes,
+                        'scheduled_start' => $scheduledStart,
+                        'grace_minutes' => $graceMinutes,
+                    ];
+                }
+                $hrReviewStatus = 'pending';
+            }
+        } elseif ($actionType === 'check_out') {
+            $selectedShift = $currentCheckIn?->timeType;
+            if (!$selectedShift && $employee) {
+                $todaySched = EmployeeSchedule::with('timeType')
+                    ->where('employee_id', $employee->id)
+                    ->whereDate('date', $today)
+                    ->first();
+                $selectedShift = $todaySched?->timeType;
+            }
+
+            $scheduledStart = null;
+            $scheduledEnd = null;
+            $baseDateStr = $currentCheckIn && $currentCheckIn->date ? $currentCheckIn->date->toDateString() : $today;
+
+            if ($selectedShift && $selectedShift->has_time) {
+                $sched = $selectedShift->resolveScheduleForDate(Carbon::parse($baseDateStr), $isHoliday);
+                $scheduledStart = $sched['start_time'] ?? null;
+                $scheduledEnd = $sched['end_time'] ?? null;
+            } elseif ($employee && !$selectShiftOnQr && !empty($employee->work_end_time)) {
+                $scheduledStart = $employee->work_start_time;
+                $scheduledEnd = $employee->work_end_time;
+            }
+
+            if ($scheduledEnd) {
+                $endCarbon = Carbon::parse($baseDateStr . ' ' . $scheduledEnd);
+                if ($scheduledStart && $scheduledEnd <= $scheduledStart) {
+                    $endCarbon->addDay();
+                }
+
+                if ($now->lessThan($endCarbon)) {
+                    $earlyLeaveMinutes = (int) abs($endCarbon->diffInMinutes($now));
+                } elseif ($now->greaterThan($endCarbon)) {
+                    $overtimeMinutes = (int) abs($now->diffInMinutes($endCarbon));
+                }
+            }
+
+            if ($earlyLeaveMinutes !== null && $earlyLeaveMinutes > 0) {
+                if ($requireEarlyReq && !$cleanReason) {
+                    return [
+                        'success' => false,
+                        'message' => "Smeniniz saat {$scheduledEnd}-də bitir ({$earlyLeaveMinutes} dəqiqə tez çıxırsınız). Çıxışı təsdiqləmək üçün icazə ərizəsini yazın.",
+                        'reason' => 'early_leave_reason_required',
+                        'early_leave_minutes' => $earlyLeaveMinutes,
+                        'scheduled_end' => $scheduledEnd,
+                    ];
+                }
+                if ($cleanReason || $requireEarlyReq) {
+                    $hrReviewStatus = 'pending';
+                }
+            }
+        } elseif ($actionType === 'break_in') {
+            $lastBreakOut = $worker->lastSuccessLog();
+            if ($lastBreakOut && $lastBreakOut->type === 'break_out' && $lastBreakOut->scanned_at) {
+                $breakMinutes = (int) abs($now->diffInMinutes($lastBreakOut->scanned_at));
+            }
+            $selectedShift = $currentCheckIn?->timeType;
+        } elseif ($actionType === 'break_out') {
+            $selectedShift = $currentCheckIn?->timeType;
         }
 
         // 6. UĞURLU QEYDİYYAT!
@@ -385,6 +544,7 @@ class AttendanceService
             'worker_name' => $worker->name,
             'branch_id' => $branch->id,
             'branch_name' => $branch->name,
+            'worker_time_type_id' => $selectedShift?->id,
             'date' => $today,
             'type' => $actionType,
             'scanned_at' => $now,
@@ -392,6 +552,9 @@ class AttendanceService
             'longitude' => $userLng,
             'distance_meters' => $distance,
             'late_minutes' => $lateMinutes,
+            'early_leave_minutes' => $earlyLeaveMinutes,
+            'overtime_minutes' => $overtimeMinutes,
+            'break_minutes' => $breakMinutes,
             'device_uuid' => $deviceUuid,
             'device_model' => $deviceModel,
             'ip_address' => $ipAddress,
@@ -399,15 +562,55 @@ class AttendanceService
             'status' => 'success',
             'rejection_reason' => null,
             'rejection_details' => null,
+            'reason' => $cleanReason,
+            'hr_review_status' => $hrReviewStatus,
             'is_violation' => false,
         ]);
+
+        // Tabelə avtomatik yazılış (yalnız HR əl ilə redaktə etməyibsə)
+        if ($actionType === 'check_in' && $employee) {
+            $existingSchedule = EmployeeSchedule::where('employee_id', $employee->id)
+                ->whereDate('date', $today)
+                ->first();
+
+            if (!$existingSchedule || !$existingSchedule->is_edited) {
+                $statusCode = $selectedShift
+                    ? $selectedShift->short_code
+                    : ($employee->work_start_time
+                        ? ($employee->work_start_time . ($employee->work_end_time ? '–' . $employee->work_end_time : ''))
+                        : 'İşdə');
+
+                $payload = [
+                    'attendance_branch_id' => $branch->id,
+                    'worker_time_type_id' => $selectedShift?->id,
+                    'status_code' => $statusCode,
+                    'source' => 'auto',
+                    'is_edited' => false,
+                ];
+
+                if ($existingSchedule) {
+                    $existingSchedule->update($payload);
+                } else {
+                    EmployeeSchedule::create(array_merge($payload, [
+                        'employee_id' => $employee->id,
+                        'date' => $today,
+                    ]));
+                }
+            }
+        }
 
         // İşçiyə cihaz bağlamasını tətbiq edirik / yeniləyirik
         if (!empty($deviceUuid) && $worker->registered_device_uuid !== $deviceUuid) {
             $worker->update(['registered_device_uuid' => $deviceUuid]);
         }
 
-        $typeNameAz = $actionType === 'check_in' ? 'İşə Giriş' : 'İşdən Çıxış';
+        $typeNameAz = match ($actionType) {
+            'check_in' => 'İşə Giriş',
+            'check_out' => 'İşdən Çıxış',
+            'break_out' => 'Qısa Müddətlik Ayrılma',
+            'break_in' => 'Filiala Qayıdış',
+            default => 'Qeydiyyat',
+        };
 
         return [
             'success' => true,
@@ -418,8 +621,13 @@ class AttendanceService
             'type_name' => $typeNameAz,
             'worker_name' => $worker->name,
             'branch_name' => $branch->name,
+            'shift_name' => $selectedShift?->name,
+            'late_minutes' => $lateMinutes,
+            'early_leave_minutes' => $earlyLeaveMinutes,
+            'break_minutes' => $breakMinutes,
             'distance' => $distance !== null ? "{$distance} m" : 'Təyin edilməyib',
             'next_action' => $worker->refresh()->next_action,
+            'is_on_break' => $worker->isOnBreak(),
         ];
     }
 

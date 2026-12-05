@@ -862,6 +862,39 @@
                                         <span class="rule-chip">Əvəz gedir</span>
                                     @endif
                                 </div>
+                                @php $canTogglePolicy = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('worker-types.edit'); @endphp
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                    <button type="button"
+                                            class="btn-policy-pill {{ $wt->select_shift_on_qr ? 'policy-on' : 'policy-off' }}"
+                                            data-id="{{ $wt->id }}"
+                                            data-field="select_shift_on_qr"
+                                            data-on-text="QR: Smen seçir"
+                                            data-off-text="QR: Sabit saat"
+                                            style="border:1px solid {{ $wt->select_shift_on_qr ? '#bfdbfe' : '#e2e8f0' }}; background:{{ $wt->select_shift_on_qr ? '#eff6ff' : '#f8fafc' }}; color:{{ $wt->select_shift_on_qr ? '#1d4ed8' : '#64748b' }}; font-size:11px; font-weight:700; padding:2px 8px; border-radius:7px; cursor:{{ $canTogglePolicy ? 'pointer' : 'default' }};"
+                                            {{ $canTogglePolicy ? '' : 'disabled' }}>
+                                        {{ $wt->select_shift_on_qr ? 'QR: Smen seçir' : 'QR: Sabit saat' }}
+                                    </button>
+                                    <button type="button"
+                                            class="btn-policy-pill {{ $wt->require_late_explanation ? 'policy-on' : 'policy-off' }}"
+                                            data-id="{{ $wt->id }}"
+                                            data-field="require_late_explanation"
+                                            data-on-text="İzahat: Açıq"
+                                            data-off-text="İzahat: Bağlı"
+                                            style="border:1px solid {{ $wt->require_late_explanation ? '#a7f3d0' : '#e2e8f0' }}; background:{{ $wt->require_late_explanation ? '#ecfdf5' : '#f8fafc' }}; color:{{ $wt->require_late_explanation ? '#047857' : '#94a3b8' }}; font-size:11px; font-weight:700; padding:2px 8px; border-radius:7px; cursor:{{ $canTogglePolicy ? 'pointer' : 'default' }};"
+                                            {{ $canTogglePolicy ? '' : 'disabled' }}>
+                                        {{ $wt->require_late_explanation ? 'İzahat: Açıq' : 'İzahat: Bağlı' }}
+                                    </button>
+                                    <button type="button"
+                                            class="btn-policy-pill {{ $wt->require_early_leave_request ? 'policy-on' : 'policy-off' }}"
+                                            data-id="{{ $wt->id }}"
+                                            data-field="require_early_leave_request"
+                                            data-on-text="Ərizə: Açıq"
+                                            data-off-text="Ərizə: Bağlı"
+                                            style="border:1px solid {{ $wt->require_early_leave_request ? '#fde68a' : '#e2e8f0' }}; background:{{ $wt->require_early_leave_request ? '#fffbeb' : '#f8fafc' }}; color:{{ $wt->require_early_leave_request ? '#b45309' : '#94a3b8' }}; font-size:11px; font-weight:700; padding:2px 8px; border-radius:7px; cursor:{{ $canTogglePolicy ? 'pointer' : 'default' }};"
+                                            {{ $canTogglePolicy ? '' : 'disabled' }}>
+                                        {{ $wt->require_early_leave_request ? 'Ərizə: Açıq' : 'Ərizə: Bağlı' }}
+                                    </button>
+                                </div>
                             </td>
                             <td>
                                 @if($wt->is_bonus_eligible)
@@ -959,6 +992,46 @@ document.querySelectorAll('.btn-toggle-wt').forEach(btn => {
                 if (textSpan) textSpan.textContent = data.is_active ? 'Aktiv' : 'Deaktiv';
             }
         });
+    });
+});
+document.querySelectorAll('.btn-policy-pill').forEach(btn => {
+    btn.addEventListener('click', function () {
+        if (this.disabled) return;
+        const id = this.dataset.id;
+        const field = this.dataset.field;
+        const self = this;
+        self.disabled = true;
+
+        fetch(`/hr/worker-types/${id}/policy`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({ field })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const isOn = !!data.value;
+                self.textContent = isOn ? self.dataset.onText : self.dataset.offText;
+                if (field === 'select_shift_on_qr') {
+                    self.style.background = isOn ? '#eff6ff' : '#f8fafc';
+                    self.style.borderColor = isOn ? '#bfdbfe' : '#e2e8f0';
+                    self.style.color = isOn ? '#1d4ed8' : '#64748b';
+                } else if (field === 'require_late_explanation') {
+                    self.style.background = isOn ? '#ecfdf5' : '#f8fafc';
+                    self.style.borderColor = isOn ? '#a7f3d0' : '#e2e8f0';
+                    self.style.color = isOn ? '#047857' : '#94a3b8';
+                } else {
+                    self.style.background = isOn ? '#fffbeb' : '#f8fafc';
+                    self.style.borderColor = isOn ? '#fde68a' : '#e2e8f0';
+                    self.style.color = isOn ? '#b45309' : '#94a3b8';
+                }
+            }
+        })
+        .finally(() => { self.disabled = false; });
     });
 });
 </script>

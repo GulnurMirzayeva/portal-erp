@@ -102,6 +102,9 @@ class EmployeeService
                 'hire_date' => !empty($data['hire_date']) ? Carbon::parse($data['hire_date']) : Carbon::today(),
                 'dismissal_date' => !empty($data['dismissal_date']) ? Carbon::parse($data['dismissal_date']) : null,
                 'requires_qr' => isset($data['requires_qr']) ? (bool) $data['requires_qr'] : true,
+                'work_start_time' => !empty($data['work_start_time']) ? $data['work_start_time'] : null,
+                'work_end_time' => !empty($data['work_end_time']) ? $data['work_end_time'] : null,
+                'grace_period_minutes' => isset($data['grace_period_minutes']) && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null,
                 'registered_device_uuid' => $data['registered_device_uuid'] ?? null,
                 'note' => $data['note'] ?? null,
             ]);
@@ -187,6 +190,9 @@ class EmployeeService
                 'hire_date' => !empty($data['hire_date']) ? Carbon::parse($data['hire_date']) : $employee->hire_date,
                 'dismissal_date' => !empty($data['dismissal_date']) ? Carbon::parse($data['dismissal_date']) : null,
                 'requires_qr' => isset($data['requires_qr']) ? (bool) $data['requires_qr'] : $employee->requires_qr,
+                'work_start_time' => array_key_exists('work_start_time', $data) ? (!empty($data['work_start_time']) ? $data['work_start_time'] : null) : $employee->work_start_time,
+                'work_end_time' => array_key_exists('work_end_time', $data) ? (!empty($data['work_end_time']) ? $data['work_end_time'] : null) : $employee->work_end_time,
+                'grace_period_minutes' => array_key_exists('grace_period_minutes', $data) ? ($data['grace_period_minutes'] !== null && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null) : $employee->grace_period_minutes,
                 'registered_device_uuid' => array_key_exists('registered_device_uuid', $data) ? $data['registered_device_uuid'] : $employee->registered_device_uuid,
                 'note' => $data['note'] ?? $employee->note,
             ]);

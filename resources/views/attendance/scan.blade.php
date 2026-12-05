@@ -667,6 +667,91 @@
             opacity: 0.85;
             margin-top: 2px;
         }
+
+        .shift-box, .reason-box, .break-panel {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 16px;
+            padding: 14px;
+            margin-top: 12px;
+        }
+        .shift-box-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .shift-chips {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 8px;
+        }
+        .shift-chip {
+            border: 1.5px solid rgba(148, 163, 184, 0.28);
+            background: rgba(30, 41, 59, 0.85);
+            color: #f8fafc;
+            border-radius: 12px;
+            padding: 10px 10px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.16s;
+        }
+        .shift-chip.selected {
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.18);
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+        }
+        .shift-chip-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fff;
+        }
+        .shift-chip-time {
+            font-size: 11.5px;
+            color: #cbd5e1;
+            margin-top: 2px;
+        }
+        .reason-box {
+            border-color: rgba(245, 158, 11, 0.45);
+            background: rgba(245, 158, 11, 0.08);
+        }
+        .reason-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #fbbf24;
+            margin-bottom: 6px;
+        }
+        .reason-textarea {
+            width: 100%;
+            min-height: 70px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            padding: 10px 12px;
+            font-size: 13.5px;
+            font-family: inherit;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        .btn-break {
+            width: 100%;
+            margin-top: 10px;
+            padding: 13px 16px;
+            border-radius: 14px;
+            border: 1.5px solid rgba(245, 158, 11, 0.55);
+            background: rgba(245, 158, 11, 0.14);
+            color: #fde68a;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-break-return {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7) !important;
+            color: #fff !important;
+        }
     </style>
 </head>
 <body>
@@ -834,6 +919,25 @@
     </div>
     @endif
 
+    {{-- Smen Seçimi (Yalnız select_shift_on_qr = true olan vəzifələrdə giriş zamanı çıxır) --}}
+    <div class="shift-box" id="shiftSelectorBox" style="display: none;">
+        <div class="shift-box-title">İş Smenini Seçin</div>
+        <div class="shift-chips" id="shiftChipsContainer"></div>
+    </div>
+
+    {{-- Sabit iş saatı məlumatı (Ofis / smensiz vəzifələr üçün) --}}
+    <div class="shift-box" id="fixedScheduleInfo" style="display: none;">
+        <div class="shift-box-title" style="margin-bottom: 2px;">Sabit İş Qrafiki</div>
+        <div id="fixedScheduleText" style="font-size: 13px; color: #e2e8f0; font-weight: 600;"></div>
+    </div>
+
+    {{-- Dinamik İzahat / Tez Çıxma Ərizəsi sahəsi --}}
+    <div class="reason-box" id="reasonBox" style="display: none;">
+        <div class="reason-title" id="reasonTitle">İzahat</div>
+        <div id="reasonHint" style="font-size: 12px; color: #fde68a; margin-bottom: 8px;"></div>
+        <textarea id="reasonInput" class="reason-textarea" placeholder="Səbəbi ətraflı qeyd edin..."></textarea>
+    </div>
+
     {{-- Action Button --}}
     <div class="submit-section">
         <button type="button" class="btn-submit btn-in" id="submitBtn" disabled>
@@ -842,6 +946,19 @@
             </span>
             <span id="btnLabel">İşçini Seçin</span>
         </button>
+
+        {{-- Qısa Müddətlik Filialdan Ayrılma (Yalnız işçi içəridə olduqda çıxır) --}}
+        <button type="button" class="btn-break" id="openBreakPanelBtn" style="display: none;">
+            Qısa Müddətlik Filialdan Ayrılma
+        </button>
+
+        <div class="break-panel" id="breakPanel" style="display: none;">
+            <div class="reason-title" style="margin-bottom: 6px;">Filialdan Qısa Müddətlik Ayrılma</div>
+            <textarea id="breakReasonInput" class="reason-textarea" placeholder="Səbəbi yazın (məs: Nahar, aptek, şəxsi iş)..."></textarea>
+            <button type="button" class="btn-break" id="confirmBreakOutBtn" style="background: #d97706; color: #fff; border-color: #b45309;">
+                Ayrılmanı Təsdiqlə
+            </button>
+        </div>
     </div>
 </div>
 
@@ -869,7 +986,11 @@
     const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 
     const boundWorkers = @json($boundWorkers ?? []);
+    const workersMeta = @json($workersMeta ?? []);
+    const branchShifts = @json($branchShifts ?? []);
     let recognizedWorker = @json($recognizedWorker ?? null);
+    let selectedShiftId = null;
+    let currentWorkerMeta = null;
 
     // 2. DOM Elementləri (Ən başda təyin edilir)
     const submitBtn = document.getElementById('submitBtn');
@@ -953,24 +1074,141 @@
         return 'Web Brauzer';
     }
 
-    // 6. Düymə vəziyyəti yeniləyici
+    // 6. Smen, İzahat/Ərizə və Düymə vəziyyəti yeniləyici
+    function parseTimeToTodayDate(hhmm) {
+        if (!hhmm) return null;
+        const parts = hhmm.split(':').map(Number);
+        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+        const d = new Date();
+        d.setHours(parts[0], parts[1], 0, 0);
+        return d;
+    }
+
+    function renderShiftChips() {
+        const box = document.getElementById('shiftSelectorBox');
+        const container = document.getElementById('shiftChipsContainer');
+        const fixedBox = document.getElementById('fixedScheduleInfo');
+        const fixedText = document.getElementById('fixedScheduleText');
+        if (!box || !container) return;
+
+        if (!currentWorkerMeta || selectedNextAction !== 'check_in') {
+            box.style.display = 'none';
+            if (fixedBox) fixedBox.style.display = 'none';
+            return;
+        }
+
+        if (currentWorkerMeta.select_shift_on_qr && branchShifts.length > 0) {
+            if (fixedBox) fixedBox.style.display = 'none';
+            box.style.display = 'block';
+            container.innerHTML = '';
+            branchShifts.forEach(s => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'shift-chip' + (String(selectedShiftId) === String(s.id) ? ' selected' : '');
+                btn.innerHTML = `<div class="shift-chip-name">${s.name}</div><div class="shift-chip-time">${s.start_time} – ${s.end_time}</div>`;
+                btn.addEventListener('click', () => {
+                    selectedShiftId = s.id;
+                    renderShiftChips();
+                    evaluateReasonBox();
+                    updateSubmitButtonState();
+                });
+                container.appendChild(btn);
+            });
+        } else {
+            box.style.display = 'none';
+            selectedShiftId = null;
+            if (fixedBox && fixedText && currentWorkerMeta.work_start_time) {
+                fixedBox.style.display = 'block';
+                fixedText.textContent = currentWorkerMeta.work_start_time + (currentWorkerMeta.work_end_time ? (' – ' + currentWorkerMeta.work_end_time) : '');
+            } else if (fixedBox) {
+                fixedBox.style.display = 'none';
+            }
+        }
+    }
+
+    function evaluateReasonBox(forcedMode, forcedMsg) {
+        const reasonBox = document.getElementById('reasonBox');
+        const reasonTitle = document.getElementById('reasonTitle');
+        const reasonHint = document.getElementById('reasonHint');
+        if (!reasonBox) return;
+
+        if (forcedMode) {
+            reasonBox.style.display = 'block';
+            reasonTitle.textContent = forcedMode === 'late' ? 'Gecikmə İzahatı (Məcburi)' : 'Tez Çıxma İcazə Ərizəsi (Məcburi)';
+            reasonHint.textContent = forcedMsg || '';
+            return;
+        }
+
+        if (!currentWorkerMeta) {
+            reasonBox.style.display = 'none';
+            return;
+        }
+
+        const now = new Date();
+        if (selectedNextAction === 'check_in' && currentWorkerMeta.require_late_explanation) {
+            if (currentWorkerMeta.is_curator && currentWorkerMeta.already_checked_in_today) {
+                reasonBox.style.display = 'none';
+                return;
+            }
+            let startStr = null;
+            let grace = 15;
+            if (currentWorkerMeta.select_shift_on_qr && selectedShiftId) {
+                const s = branchShifts.find(x => String(x.id) === String(selectedShiftId));
+                if (s) { startStr = s.start_time; grace = Number(s.grace_period_minutes || 0); }
+            } else if (!currentWorkerMeta.select_shift_on_qr && currentWorkerMeta.work_start_time) {
+                startStr = currentWorkerMeta.work_start_time;
+                grace = Number(currentWorkerMeta.grace_period_minutes || 15);
+            }
+            const startDt = parseTimeToTodayDate(startStr);
+            if (startDt) {
+                const limitDt = new Date(startDt.getTime() + grace * 60000);
+                if (now > limitDt) {
+                    const lateMin = Math.round((now - startDt) / 60000);
+                    reasonBox.style.display = 'block';
+                    reasonTitle.textContent = 'Gecikmə İzahatı (Məcburi)';
+                    reasonHint.textContent = `Başlama: ${startStr} (bağışlama ${grace} dəq). Təxminən ${lateMin} dəqiqə gecikmə var — səbəbi qeyd edin.`;
+                    return;
+                }
+            }
+        }
+
+        if (selectedNextAction === 'check_out' && currentWorkerMeta.require_early_leave_request) {
+            const endStr = currentWorkerMeta.active_shift_end || currentWorkerMeta.work_end_time;
+            const endDt = parseTimeToTodayDate(endStr);
+            if (endDt && now < endDt) {
+                const earlyMin = Math.round((endDt - now) / 60000);
+                reasonBox.style.display = 'block';
+                reasonTitle.textContent = 'Tez Çıxma İcazə Ərizəsi (Məcburi)';
+                reasonHint.textContent = `Smen saat ${endStr}-də bitir (${earlyMin} dəqiqə tez çıxırsınız). Səbəbi və icazə qeydini yazın.`;
+                return;
+            }
+        }
+
+        reasonBox.style.display = 'none';
+    }
+
     function updateSubmitButtonState() {
         if (!submitBtn || !btnLabel) return;
+        const openBreakBtn = document.getElementById('openBreakPanelBtn');
+        const breakPanel = document.getElementById('breakPanel');
+
         if (isSubmitting) {
             submitBtn.disabled = true;
             return;
         }
 
-        // Fərqli filial yoxlanışı (İşçi başqa filialda giriş edibsə, bu filialdan çıxış edə bilməz)
+        // Fərqli filial yoxlanışı (Kurator bloklanmır)
         const activeBranchId = recognizedWorker ? recognizedWorker.active_checkin_branch_id : selectedWorkerActiveBranchId;
-        const activeBranchName = recognizedWorker ? recognizedWorker.active_checkin_branch_name : selectedWorkerActiveBranchName;
+        const isCurator = currentWorkerMeta ? !!currentWorkerMeta.is_curator : false;
 
-        if (activeBranchId && String(activeBranchId) !== String(currentBranchId)) {
+        if (!isCurator && activeBranchId && String(activeBranchId) !== String(currentBranchId)) {
             submitBtn.disabled = true;
             submitBtn.className = 'btn-submit';
             submitBtn.style.opacity = '0.55';
             submitBtn.style.cursor = 'not-allowed';
             btnLabel.textContent = 'ÇIXIŞ YALNIZ GİRİŞ FİLİALINDA MÜMKÜNDÜR';
+            if (openBreakBtn) openBreakBtn.style.display = 'none';
+            if (breakPanel) breakPanel.style.display = 'none';
             return;
         }
 
@@ -980,7 +1218,14 @@
         if (!selectedWorkerId) {
             submitBtn.disabled = true;
             btnLabel.textContent = "İşçini Seçin";
+            if (openBreakBtn) openBreakBtn.style.display = 'none';
+            if (breakPanel) breakPanel.style.display = 'none';
             return;
+        }
+
+        if (openBreakBtn) {
+            openBreakBtn.style.display = (selectedNextAction === 'check_out') ? 'block' : 'none';
+            if (selectedNextAction !== 'check_out' && breakPanel) breakPanel.style.display = 'none';
         }
 
         if (isPinRequired && enteredPin.length < 4) {
@@ -989,9 +1234,19 @@
             return;
         }
 
+        if (selectedNextAction === 'check_in' && currentWorkerMeta && currentWorkerMeta.select_shift_on_qr && branchShifts.length > 0 && !selectedShiftId) {
+            submitBtn.className = 'btn-submit btn-in';
+            submitBtn.disabled = true;
+            btnLabel.textContent = 'ZƏHMƏT OLMASA SMEN SEÇİN';
+            return;
+        }
+
         if (selectedNextAction === 'check_in') {
             submitBtn.className = 'btn-submit btn-in';
             btnLabel.textContent = 'İŞƏ GİRİŞİ TƏSDİQLƏ';
+        } else if (selectedNextAction === 'break_in') {
+            submitBtn.className = 'btn-submit btn-break-return';
+            btnLabel.textContent = 'FİLİALA QAYITDIM (FASILƏNİ BİTİR)';
         } else {
             submitBtn.className = 'btn-submit btn-out';
             btnLabel.textContent = 'İŞDƏN ÇIXIŞI TƏSDİQLƏ';
@@ -1016,14 +1271,28 @@
             }
             if (title) title.textContent = 'İşə Giriş Gözlənilir';
             if (desc) desc.textContent = 'İş gününə başlamaq üçün aşağıdakı düyməni sıxın';
+        } else if (action === 'break_in') {
+            indicator.className = 'rec-status-indicator';
+            indicator.style.background = 'rgba(245, 158, 11, 0.14)';
+            indicator.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+            indicator.style.color = '#fbbf24';
+            if (dot) {
+                dot.style.background = '#f59e0b';
+                dot.style.boxShadow = '0 0 10px #f59e0b';
+            }
+            if (title) title.textContent = 'Qısa Müddətlik Ayrılmadasınız';
+            if (desc) desc.textContent = 'Filiala qayıtdıqda aşağıdakı düymə ilə qayıdışı təsdiqləyin';
         } else {
             indicator.className = 'rec-status-indicator ready-out';
+            indicator.style.background = '';
+            indicator.style.border = '';
+            indicator.style.color = '';
             if (dot) {
                 dot.style.background = '#ef4444';
                 dot.style.boxShadow = '0 0 10px #ef4444';
             }
             if (title) title.textContent = 'Hal-hazırda İşdəsiniz';
-            if (desc) desc.textContent = 'İş gününü tamamlamaq üçün çıxışı təsdiqləyin';
+            if (desc) desc.textContent = 'Tam çıxış edə və ya qısa müddətlik filialdan ayrıla bilərsiniz';
         }
     }
 
@@ -1031,9 +1300,11 @@
     function applyRecognizedWorker(worker) {
         if (!worker) return;
         recognizedWorker = worker;
+        currentWorkerMeta = worker;
         selectedWorkerId = worker.id;
         selectedWorkerName = worker.name;
         selectedNextAction = worker.next_action || 'check_in';
+        selectedShiftId = null;
 
         // Profil detalları
         const nameEl = document.getElementById('recName');
@@ -1093,6 +1364,8 @@
             if (pinBox) pinBox.style.display = 'none';
         }
 
+        renderShiftChips();
+        evaluateReasonBox();
         updateSubmitButtonState();
     }
 
@@ -1215,11 +1488,13 @@
 
                 selectedWorkerId = this.getAttribute('data-worker-id');
                 selectedWorkerName = this.getAttribute('data-worker-name');
-                selectedNextAction = this.getAttribute('data-next-action') || 'check_in';
-                selectedWorkerActiveBranchId = this.getAttribute('data-active-branch-id') || null;
-                selectedWorkerActiveBranchName = this.getAttribute('data-active-branch-name') || null;
+                currentWorkerMeta = workersMeta[selectedWorkerId] || null;
+                selectedNextAction = (currentWorkerMeta && currentWorkerMeta.next_action) || this.getAttribute('data-next-action') || 'check_in';
+                selectedWorkerActiveBranchId = (currentWorkerMeta ? currentWorkerMeta.active_checkin_branch_id : this.getAttribute('data-active-branch-id')) || null;
+                selectedWorkerActiveBranchName = (currentWorkerMeta ? currentWorkerMeta.active_checkin_branch_name : this.getAttribute('data-active-branch-name')) || null;
+                selectedShiftId = null;
 
-                if (selectedWorkerActiveBranchId && String(selectedWorkerActiveBranchId) !== String(currentBranchId)) {
+                if (!(currentWorkerMeta && currentWorkerMeta.is_curator) && selectedWorkerActiveBranchId && String(selectedWorkerActiveBranchId) !== String(currentBranchId)) {
                     showModal(false, 'Diqqət: ' + selectedWorkerName + ' hal-hazırda "' + selectedWorkerActiveBranchName + '" filialında işə giriş edib!\n\nİşdən çıxışı yalnız giriş etdiyiniz filialın (' + selectedWorkerActiveBranchName + ') QR kodunu oxudaraq təsdiqləyə bilərsiniz.');
                 }
 
@@ -1228,6 +1503,8 @@
                     clearPin();
                 }
 
+                renderShiftChips();
+                evaluateReasonBox();
                 updateSubmitButtonState();
             });
         });
@@ -1255,6 +1532,8 @@
                 else dot.classList.remove('filled');
             }
         }
+        renderShiftChips();
+        evaluateReasonBox();
         updateSubmitButtonState();
     }
 
@@ -1325,88 +1604,131 @@
         updateWorkerCardDom(selectedWorkerId, newNextAction, activeBranchId, activeBranchName);
     }
 
-    // 15. Submit Handler
-    if (submitBtn) {
-        submitBtn.addEventListener('click', function() {
-            if (!selectedWorkerId || isSubmitting || isCooldownActive) return;
+    // 15. Submit Handler (Giriş, Çıxış, Qısa Ayrılma, Qayıdış)
+    function sendAttendanceRequest(actionOverride, reasonOverride) {
+        if (!selectedWorkerId || isSubmitting || isCooldownActive) return;
 
-            // Fərqli filial bloklaması
-            const activeBranchId = recognizedWorker ? recognizedWorker.active_checkin_branch_id : selectedWorkerActiveBranchId;
-            const activeBranchName = recognizedWorker ? recognizedWorker.active_checkin_branch_name : selectedWorkerActiveBranchName;
+        const targetAction = actionOverride || selectedNextAction;
+        const activeBranchId = recognizedWorker ? recognizedWorker.active_checkin_branch_id : selectedWorkerActiveBranchId;
+        const activeBranchName = recognizedWorker ? recognizedWorker.active_checkin_branch_name : selectedWorkerActiveBranchName;
+        const isCurator = currentWorkerMeta ? !!currentWorkerMeta.is_curator : false;
 
-            if (activeBranchId && String(activeBranchId) !== String(currentBranchId)) {
-                showModal(false, 'Diqqət: Siz hal-hazırda "' + (activeBranchName || 'başqa') + '" filialında işə giriş etmisiniz!\n\nİşdən çıxışı yalnız giriş etdiyiniz filialda (' + (activeBranchName || '') + ') qeydə ala bilərsiniz.');
-                return;
-            }
+        if (!isCurator && activeBranchId && String(activeBranchId) !== String(currentBranchId)) {
+            showModal(false, 'Diqqət: Siz hal-hazırda "' + (activeBranchName || 'başqa') + '" filialında işə giriş etmisiniz!\n\nİşdən çıxışı yalnız giriş etdiyiniz filialda (' + (activeBranchName || '') + ') qeydə ala bilərsiniz.');
+            return;
+        }
 
-            if (!currentLat || !currentLng) {
-                alert('Davamiyyəti təsdiqləmək üçün zəhmət olmasa ekrandakı məkan (GPS) icazəsini təsdiqləyin.');
-                checkLocation();
-                return;
-            }
+        if (!currentLat || !currentLng) {
+            alert('Davamiyyəti təsdiqləmək üçün zəhmət olmasa ekrandakı məkan (GPS) icazəsini təsdiqləyin.');
+            checkLocation();
+            return;
+        }
 
-            isSubmitting = true;
-            submitBtn.disabled = true;
-            if (btnLabel) btnLabel.textContent = "Yoxlanılır və qeydə alınır...";
+        const reasonInput = document.getElementById('reasonInput');
+        const reasonVal = reasonOverride !== undefined ? reasonOverride : (reasonInput ? reasonInput.value.trim() : '');
 
-            const payload = {
-                worker_id: selectedWorkerId,
-                pin_code: enteredPin,
-                latitude: currentLat,
-                longitude: currentLng,
-                device_uuid: deviceUuid,
-                device_model: getDeviceModel(),
-                type: selectedNextAction
-            };
+        isSubmitting = true;
+        submitBtn.disabled = true;
+        if (btnLabel) btnLabel.textContent = "Yoxlanılır və qeydə alınır...";
 
-            fetch(submitUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(async response => {
-                const data = await response.json();
-                return { ok: response.ok, data };
-            })
-            .then(({ ok, data }) => {
-                isSubmitting = false;
-                if (ok) {
-                    isCooldownActive = true;
-                    if (cooldownTimerId) {
-                        clearTimeout(cooldownTimerId);
-                        cooldownTimerId = null;
-                    }
-                    const newNextAction = data.next_action || (selectedNextAction === 'check_in' ? 'check_out' : 'check_in');
-                    const nextActiveBranchId = (newNextAction === 'check_out' ? currentBranchId : null);
-                    const nextActiveBranchName = (newNextAction === 'check_out' ? currentBranchName : null);
+        const payload = {
+            worker_id: selectedWorkerId,
+            pin_code: enteredPin,
+            latitude: currentLat,
+            longitude: currentLng,
+            device_uuid: deviceUuid,
+            device_model: getDeviceModel(),
+            type: targetAction,
+            worker_time_type_id: selectedShiftId || null,
+            reason: reasonVal || null
+        };
 
-                    syncWorkerActionUI(newNextAction, nextActiveBranchId, nextActiveBranchName, data.branch_name || '', true);
-                    clearPin();
-                } else {
-                    isCooldownActive = false;
-                    if (data && data.next_action) {
-                        syncWorkerActionUI(
-                            data.next_action,
-                            data.active_checkin_branch_id || null,
-                            data.active_checkin_branch_name || null,
-                            recognizedWorker ? recognizedWorker.branch_name : '',
-                            false
-                        );
-                    }
-                    updateSubmitButtonState();
+        fetch(submitUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(async response => {
+            const data = await response.json();
+            return { ok: response.ok, data };
+        })
+        .then(({ ok, data }) => {
+            isSubmitting = false;
+            if (ok) {
+                isCooldownActive = true;
+                if (cooldownTimerId) {
+                    clearTimeout(cooldownTimerId);
+                    cooldownTimerId = null;
                 }
-                showModal(ok, data.message || (ok ? 'Uğurlu!' : 'Xəta baş verdi!'), data);
-            })
-            .catch(err => {
-                isSubmitting = false;
+                const newNextAction = data.next_action || (targetAction === 'check_in' ? 'check_out' : 'check_in');
+                const nextActiveBranchId = (newNextAction === 'check_out' || newNextAction === 'break_in') ? currentBranchId : null;
+                const nextActiveBranchName = (newNextAction === 'check_out' || newNextAction === 'break_in') ? currentBranchName : null;
+
+                if (reasonInput) reasonInput.value = '';
+                const breakInput = document.getElementById('breakReasonInput');
+                if (breakInput) breakInput.value = '';
+                const breakPanel = document.getElementById('breakPanel');
+                if (breakPanel) breakPanel.style.display = 'none';
+
+                syncWorkerActionUI(newNextAction, nextActiveBranchId, nextActiveBranchName, data.branch_name || '', true);
+                clearPin();
+            } else {
                 isCooldownActive = false;
+                if (data && data.reason === 'late_explanation_required') {
+                    evaluateReasonBox('late', data.message);
+                    if (reasonInput) reasonInput.focus();
+                } else if (data && data.reason === 'early_leave_reason_required') {
+                    evaluateReasonBox('early', data.message);
+                    if (reasonInput) reasonInput.focus();
+                }
+                if (data && data.next_action) {
+                    syncWorkerActionUI(
+                        data.next_action,
+                        data.active_checkin_branch_id || null,
+                        data.active_checkin_branch_name || null,
+                        recognizedWorker ? recognizedWorker.branch_name : '',
+                        false
+                    );
+                }
                 updateSubmitButtonState();
-                showModal(false, 'Şəbəkə və ya server xətası baş verdi. Zəhmət olmasa yenidən cəhd edin.');
-            });
+            }
+            showModal(ok, data.message || (ok ? 'Uğurlu!' : 'Xəta baş verdi!'), data);
+        })
+        .catch(() => {
+            isSubmitting = false;
+            isCooldownActive = false;
+            updateSubmitButtonState();
+            showModal(false, 'Şəbəkə və ya server xətası baş verdi. Zəhmət olmasa yenidən cəhd edin.');
+        });
+    }
+
+    if (submitBtn) {
+        submitBtn.addEventListener('click', () => sendAttendanceRequest());
+    }
+
+    const openBreakPanelBtn = document.getElementById('openBreakPanelBtn');
+    const breakPanelEl = document.getElementById('breakPanel');
+    const confirmBreakOutBtn = document.getElementById('confirmBreakOutBtn');
+    if (openBreakPanelBtn && breakPanelEl) {
+        openBreakPanelBtn.addEventListener('click', () => {
+            breakPanelEl.style.display = breakPanelEl.style.display === 'none' ? 'block' : 'none';
+            if (breakPanelEl.style.display === 'block') {
+                document.getElementById('breakReasonInput')?.focus();
+            }
+        });
+    }
+    if (confirmBreakOutBtn) {
+        confirmBreakOutBtn.addEventListener('click', () => {
+            const val = (document.getElementById('breakReasonInput')?.value || '').trim();
+            if (!val) {
+                alert('Zəhmət olmasa filialdan ayrılma səbəbini yazın.');
+                return;
+            }
+            sendAttendanceRequest('break_out', val);
         });
     }
 
