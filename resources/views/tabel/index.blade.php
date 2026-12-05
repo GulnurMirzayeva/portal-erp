@@ -368,13 +368,18 @@
                                     @foreach($employees as $emp)
                                         @php
                                             $sched = $monthlyData['schedules']->get($emp->id . '_' . $day['date']);
+                                            $pId = $emp->portal_worker_id ?: $emp->id;
+                                            $attW = $attWorkersByPortalId->get($pId);
+                                            $hasDayCheckIn = $attW
+                                                ? $monthlyData['monthLogs']->get($attW->id . '_' . $day['date'], collect())->contains('type', 'check_in')
+                                                : false;
                                             $selectedTypeId = $sched?->worker_time_type_id;
-                                            $statusCode = $sched?->status_code;
+                                            $statusCode = $sched?->status_code ?: ($hasDayCheckIn ? 'İşdə' : null);
                                             $isEdited = (bool) ($sched?->is_edited);
                                             $editedTooltip = $isEdited && $sched?->edited_at
                                                 ? ('Redaktə: ' . ($sched->editedBy?->name ?: 'HR') . ' · ' . $sched->edited_at->format('d.m H:i'))
                                                 : '';
-                                            $defaultAutoText = $day['is_past_or_today'] ? 'Off' : '—';
+                                            $defaultAutoText = $hasDayCheckIn ? 'İşdə' : ($day['is_past_or_today'] ? 'Off' : '—');
                                             $selectedValue = $selectedTypeId ? (string)$selectedTypeId : ($statusCode ?: ($day['is_past_or_today'] ? 'Off' : ''));
                                         @endphp
                                         <td>
@@ -455,8 +460,8 @@
                                 $sched = $row['schedule'];
                                 $firstIn = $row['first_check_in'];
                                 $lastOut = $row['last_check_out'];
-                                $selectedTypeId = $sched?->worker_time_type_id;
-                                $statusCode = $sched?->status_code;
+                                $selectedTypeId = $sched?->worker_time_type_id ?: $firstIn?->worker_time_type_id;
+                                $statusCode = $sched?->status_code ?: ($firstIn ? 'İşdə' : null);
                                 $isEdited = (bool) ($sched?->is_edited);
                                 $editedTooltip = $isEdited && $sched?->edited_at
                                     ? ('Redaktə: ' . ($sched->editedBy?->name ?: 'HR') . ' · ' . $sched->edited_at->format('d.m H:i'))
@@ -530,6 +535,9 @@
                                     @if($lastOut)
                                         <div style="font-weight: 800; color: #dc2626;">
                                             {{ $lastOut->scanned_at->format('H:i') }}
+                                            @if(!empty($row['is_overnight_checkout']))
+                                                <span style="font-size: 10.5px; color: #64748b; font-weight: 700;" title="Gecəyarısını keçən çıxış ({{ $lastOut->scanned_at->format('d.m') }})">(+1 gün)</span>
+                                            @endif
                                             @if($row['is_curator'])
                                                 <span style="font-size: 11px; color: #64748b; font-weight: 600;">({{ $lastOut->branch_name }})</span>
                                             @endif

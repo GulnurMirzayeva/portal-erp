@@ -539,13 +539,25 @@ class AttendanceService
         }
 
         // 6. UĞURLU QEYDİYYAT!
+        // Gecəyarısını keçən çıxış / fasilə (məs: 5-i girib 6-sı 02:01-də çıxırsa) giriş gününün tarixinə yazılır
+        $logDate = $today;
+        if (
+            in_array($actionType, ['check_out', 'break_out', 'break_in'], true)
+            && $currentCheckIn
+            && $currentCheckIn->date
+            && $currentCheckIn->scanned_at
+            && $now->diffInHours($currentCheckIn->scanned_at) <= 24
+        ) {
+            $logDate = $currentCheckIn->date->toDateString();
+        }
+
         $log = AttendanceLog::create([
             'worker_id' => $worker->id,
             'worker_name' => $worker->name,
             'branch_id' => $branch->id,
             'branch_name' => $branch->name,
             'worker_time_type_id' => $selectedShift?->id,
-            'date' => $today,
+            'date' => $logDate,
             'type' => $actionType,
             'scanned_at' => $now,
             'latitude' => $userLat,

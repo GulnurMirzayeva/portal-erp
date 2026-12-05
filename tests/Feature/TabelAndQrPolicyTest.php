@@ -341,4 +341,56 @@ class TabelAndQrPolicyTest extends TestCase
         $this->actingAs($superAdmin)->get(route('worker-time-types.index'))->assertOk();
         $this->actingAs($superAdmin)->get(route('tabel.index'))->assertOk();
     }
+
+    public function test_overnight_checkout_after_midnight_belongs_to_checkin_date(): void
+    {
+        $hr = $this->createUserWithRole('HR');
+        $branch = $this->createBranch('5 Mərtəbə', 50);
+        $shift = $this->createShift('2-ci Smen', 'S2', '14:00', '23:00', 15);
+        $aktyor = WorkerType::where('slug', 'aktyor')->firstOrFail();
+
+        $emp = app(EmployeeService::class)->create([
+            'full_name' => 'Fidan Qaralı',
+            'phone' => '+994501119988',
+            'gender' => 'female',
+            'status' => 'active',
+            'primary_branch_id' => $branch->id,
+            'worker_type_ids' => [$aktyor->id],
+            'primary_worker_type_id' => $aktyor->id,
+        ]);
+
+        $attWorker = AttendanceWorker::where('portal_worker_id', $emp->id)->firstOrFail();
+        $service = app(AttendanceService::class);
+
+        // Ayın 5-i saat 14:05 giriş
+        Carbon::setTestNow(Carbon::parse('2026-12-05 14:05:00'));
+        $resIn = $service->processAttendance($branch->qr_token, $attWorker->id, null, 40.3777, 49.8920, 'dev-fid', 'iPhone', '127.0.0.1', 'Test', 'check_in', $shift->id);
+        $this->assertTrue($resIn['success']);
+
+        // Ayın 6-sı gecə 02:01 çıxış
+        Carbon::setTestNow(Carbon::parse('2026-12-06 02:01:00'));
+        $resOut = $service->processAttendance($branch->qr_token, $attWorker->id, null, 40.3777, 49.8920, 'dev-fid', 'iPhone', '127.0.0.1', 'Test', 'check_out');
+        $this->assertTrue($resOut['success']);
+
+        // Çıxış logunun date-i ayın 5-inə yazılmalıdır (scanned_at isə 06.12 02:01)
+        $outLog = AttendanceLog::where('worker_id', $attWorker->id)->where('type', 'check_out')->firstOrFail();
+        $this->assertSame('2026-12-05', $outLog->date->toDateString());
+        $this->assertSame('02:01', $outLog->scanned_at->format('H:i'));
+
+        // Ayın 5-nin gündəlik tabelində həm 14:05, həm 02:01 (+1 gün) görünməlidir
+        $this->actingAs($hr)
+            ->get(route('tabel.index', ['view' => 'daily', 'branch_id' => $branch->id, 'date' => '2026-12-05']))
+            ->assertOk()
+            ->assertSee('14:05')
+            ->assertSee('02:01')
+            ->assertSee('+1 gün');
+
+        // Ayın 6-nın gündəlik tabelində isə 02:01 görünməməlidir
+        $this->actingAs($hr)
+            ->get(route('tabel.index', ['view' => 'daily', 'branch_id' => $branch->id, 'date' => '2026-12-06']))
+            ->assertOk()
+            ->assertDontSee('02:01');
+
+        Carbon::setTestNow();
+    }
 }

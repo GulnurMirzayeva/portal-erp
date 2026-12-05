@@ -113,6 +113,7 @@ class TabelController extends Controller
         } else {
             $dayCarbon = Carbon::parse($date);
             $dayStr = $dayCarbon->toDateString();
+            $nextDayStr = (clone $dayCarbon)->addDay()->toDateString();
             $isPastOrToday = $dayStr <= Carbon::today()->toDateString();
 
             $schedules = EmployeeSchedule::with(['timeType', 'editedBy'])
@@ -121,6 +122,7 @@ class TabelController extends Controller
                 ->get()
                 ->keyBy('employee_id');
 
+            // Həmin günün logları + növbəti günün gecə (00:00–07:00) əvvəlki smendən qalan köhnə çıxış logları
             $dayLogsByWorker = AttendanceLog::with(['timeType', 'hrReviewer'])
                 ->whereIn('worker_id', $attWorkerIds)
                 ->whereDate('date', $dayStr)
@@ -129,20 +131,51 @@ class TabelController extends Controller
                 ->get()
                 ->groupBy('worker_id');
 
+            $nextMorningCheckOuts = AttendanceLog::with(['timeType', 'hrReviewer'])
+                ->whereIn('worker_id', $attWorkerIds)
+                ->whereDate('date', $nextDayStr)
+                ->where('type', 'check_out')
+                ->where('status', 'success')
+                ->orderBy('scanned_at')
+                ->get()
+                ->filter(fn ($l) => $l->scanned_at && (int) $l->scanned_at->format('H') < 7)
+                ->groupBy('worker_id');
+
             $rows = [];
             foreach ($employees as $emp) {
                 $pId = $emp->portal_worker_id ?: $emp->id;
                 $attWorker = $attWorkersByPortalId->get($pId);
-                $logs = $attWorker ? $dayLogsByWorker->get($attWorker->id, collect()) : collect();
+                $rawLogs = $attWorker ? $dayLogsByWorker->get($attWorker->id, collect()) : collect();
                 $isCurator = $emp->isCurator();
 
-                $checkIns = $logs->where('type', 'check_in')->values();
+                $firstCheckIn = $rawLogs->where('type', 'check_in')->first();
+
+                // Köhnə bazada gecə 00:00–07:00 arası qeyd olunmuş və bu günün girişindən əvvəlki "yetim" çıxışları bu gündən kənarlaşdırırıq
+                $logs = $rawLogs->reject(function ($l) use ($firstCheckIn, $dayStr) {
+                    if ($l->type !== 'check_out' || !$l->scanned_at) {
+                        return false;
+                    }
+                    $isEarlyMorning = $l->scanned_at->toDateString() === $dayStr && (int) $l->scanned_at->format('H') < 7;
+                    if (!$isEarlyMorning) {
+                        return false;
+                    }
+                    return !$firstCheckIn || $l->scanned_at->lt($firstCheckIn->scanned_at);
+                })->values();
+
+                // Əgər bu gün giriş edib, amma çıxışı növbəti günün gecə 00:00–07:00 saatına düşübsə (köhnə log), bu günə birləşdiririk
                 $checkOuts = $logs->where('type', 'check_out')->values();
+                if ($firstCheckIn && $checkOuts->isEmpty() && $attWorker) {
+                    $overnightOut = $nextMorningCheckOuts->get($attWorker->id, collect())->first();
+                    if ($overnightOut) {
+                        $logs->push($overnightOut);
+                        $checkOuts = collect([$overnightOut]);
+                    }
+                }
+
                 $breakOuts = $logs->where('type', 'break_out')->values();
                 $breakIns = $logs->where('type', 'break_in')->values();
 
                 // Kuratorlar üçün günün İLK girişi və SON çıxışı (bütün filiallar üzrə)
-                $firstCheckIn = $checkIns->first();
                 $lastCheckOut = $checkOuts->last();
 
                 $visitedBranches = $logs->pluck('branch_name')->filter()->unique()->values()->all();
@@ -166,6 +199,7 @@ class TabelController extends Controller
                     'schedule' => $schedules->get($emp->id),
                     'first_check_in' => $firstCheckIn,
                     'last_check_out' => $lastCheckOut,
+                    'is_overnight_checkout' => $lastCheckOut && $lastCheckOut->scanned_at && $lastCheckOut->scanned_at->toDateString() !== $dayStr,
                     'visited_branches' => $visitedBranches,
                     'breaks' => $breaks,
                     'review_logs' => $reviewLogs,
