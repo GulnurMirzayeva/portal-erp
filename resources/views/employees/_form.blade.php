@@ -598,14 +598,24 @@
                 </div>
             </div>
 
-            <div class="form-grid-3" style="margin-top: 8px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
+            <div class="form-grid-2" style="margin-top: 8px; padding-top: 14px; border-top: 1px dashed #e2e8f0;">
                 <div class="form-field-group">
-                    <label class="att-field-label">Sabit Başlama Saatı (Ofis / Smensiz)</label>
+                    <label class="att-field-label">Standart Başlama Saatı</label>
                     <input type="time" name="work_start_time" value="{{ old('work_start_time', $employee->work_start_time) }}" class="att-input-standard">
                 </div>
                 <div class="form-field-group">
-                    <label class="att-field-label">Sabit Bitmə Saatı (Ofis / Smensiz)</label>
+                    <label class="att-field-label">Standart Bitmə Saatı</label>
                     <input type="time" name="work_end_time" value="{{ old('work_end_time', $employee->work_end_time) }}" class="att-input-standard">
+                </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">Həftəlik Off Günü (Aylıq norma üçün)</label>
+                    @php $selWeeklyOff = (int) old('weekly_off_days', $employee->weekly_off_days ?? 1); @endphp
+                    <select name="weekly_off_days" class="att-input-standard att-select-standard">
+                        <option value="0" {{ $selWeeklyOff === 0 ? 'selected' : '' }}>0 gün (Off yoxdur)</option>
+                        <option value="1" {{ $selWeeklyOff === 1 ? 'selected' : '' }}>1 gün / həftə (Filial standart)</option>
+                        <option value="2" {{ $selWeeklyOff === 2 ? 'selected' : '' }}>2 gün / həftə (Ofis / Şənbə-Bazar)</option>
+                        <option value="3" {{ $selWeeklyOff === 3 ? 'selected' : '' }}>3 gün / həftə</option>
+                    </select>
                 </div>
                 <div class="form-field-group">
                     <label class="att-field-label">Bağışlama Vaxtı (Dəqiqə)</label>

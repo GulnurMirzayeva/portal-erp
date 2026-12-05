@@ -25,4 +25,10 @@ Artisan::command('inspire', function () {
 
 // Avtomatik çıxış deaktiv edilib — işçilər özləri çıxış etmədən sistem çıxış yazmır.
 
+// 6 aydan köhnə QR davamiyyət loglarını və köhnə tabel qeydlərini hər gecə avtomatik təmizləyir
+\Illuminate\Support\Facades\Schedule::command('attendance:prune --months=6')
+    ->dailyAt('03:30')
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/attendance-prune.log'));
+
 

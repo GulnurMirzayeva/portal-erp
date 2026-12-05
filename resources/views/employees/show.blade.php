@@ -22,6 +22,13 @@
         default => ['bg' => '#f1f5f9', 'color' => '#475569'],
     };
     $hasDevice = !empty($employee->registered_device_uuid) || !empty($attWorker?->registered_device_uuid);
+
+    $norm = $report['standard_norm'];
+    $plan = $report['shift_plan'];
+    $actual = $report['actual'];
+    $extras = $report['extras'];
+    $rows = $report['daily_rows'];
+    $fmt = [\App\Services\EmployeeWorkHoursService::class, 'formatMinutes'];
 @endphp
 
 <style>
@@ -29,17 +36,17 @@
         display: flex;
         flex-direction: column;
         gap: 18px;
-        padding-bottom: 32px;
+        padding-bottom: 36px;
     }
     .emp-hero {
         background: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
-        padding: 22px 24px;
+        padding: 20px 24px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 18px;
+        gap: 16px;
         flex-wrap: wrap;
     }
     .emp-hero-left {
@@ -49,13 +56,13 @@
         min-width: 0;
     }
     .emp-avatar-lg {
-        width: 60px;
-        height: 60px;
+        width: 58px;
+        height: 58px;
         border-radius: 16px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 24px;
+        font-size: 23px;
         font-weight: 800;
         flex-shrink: 0;
         background: #ecfdf5;
@@ -131,49 +138,179 @@
         color: #ffffff;
     }
 
-    /* Quick Stats */
-    .emp-stats-grid {
+    /* Monthly Work Hours Analytics Section */
+    .emp-analytics-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 18px 20px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+    .emp-analytics-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+    .emp-analytics-title {
+        font-size: 15px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .emp-analytics-title i {
+        color: #107c41;
+    }
+    .emp-month-select {
+        padding: 7px 12px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f172a;
+        cursor: pointer;
+        outline: none;
+    }
+    .emp-month-select:focus {
+        border-color: #107c41;
+    }
+
+    /* 3 Main Hours Cards */
+    .emp-hours-grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 14px;
     }
     @media (max-width: 960px) {
-        .emp-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .emp-hours-grid { grid-template-columns: 1fr; }
     }
-    .emp-stat-card {
-        background: #ffffff;
+    .emp-hour-box {
         border: 1px solid #e2e8f0;
         border-radius: 12px;
-        padding: 15px 18px;
+        padding: 16px 18px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        cursor: pointer;
+        transition: all 0.15s;
     }
-    .emp-stat-k {
-        font-size: 11.5px;
+    .emp-hour-box:hover {
+        border-color: #107c41;
+        background: #ffffff;
+        box-shadow: 0 4px 14px rgba(16, 124, 65, 0.08);
+    }
+    .emp-hour-box.is-primary {
+        background: #f0fdf4;
+        border-color: #bbf7d0;
+    }
+    .emp-hour-k {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .emp-hour-v {
+        font-size: 24px;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.2;
+    }
+    .emp-hour-v.is-green { color: #107c41; }
+    .emp-hour-sub {
+        font-size: 12px;
+        color: #64748b;
+        line-height: 1.35;
+    }
+    .emp-progress-track {
+        height: 7px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-top: 4px;
+    }
+    .emp-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: #107c41;
+        transition: width 0.25s ease;
+    }
+    .emp-breakdown-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 4px;
+    }
+    .emp-mini-pill {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+    }
+
+    /* 4 Clickable Detail Metric Cards */
+    .emp-extras-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+    @media (max-width: 960px) {
+        .emp-extras-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .emp-extra-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 11px;
+        padding: 12px 14px;
+        background: #ffffff;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+    .emp-extra-card:hover {
+        border-color: #107c41;
+        background: #f8fafc;
+    }
+    .emp-extra-k {
+        font-size: 11px;
         font-weight: 700;
         color: #64748b;
         text-transform: uppercase;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.03em;
     }
-    .emp-stat-v {
-        font-size: 22px;
+    .emp-extra-v {
+        font-size: 18px;
         font-weight: 800;
         color: #0f172a;
-        margin-top: 6px;
-        line-height: 1.2;
+        margin-top: 4px;
     }
-    .emp-stat-c {
+    .emp-extra-c {
         font-size: 11.5px;
         color: #94a3b8;
-        margin-top: 3px;
+        margin-top: 2px;
     }
 
     /* Main 2-column Grid */
     .emp-body-grid {
         display: grid;
-        grid-template-columns: 1.1fr 1fr;
+        grid-template-columns: 0.9fr 1.35fr;
         gap: 18px;
         align-items: start;
     }
-    @media (max-width: 960px) {
+    @media (max-width: 1024px) {
         .emp-body-grid { grid-template-columns: 1fr; }
     }
     .emp-col {
@@ -194,6 +331,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
+        flex-wrap: wrap;
     }
     .emp-card-title {
         font-size: 14px;
@@ -252,8 +390,37 @@
         background: #dcfce7;
         color: #166534;
     }
-    .emp-tag:hover {
-        opacity: 0.9;
+
+    /* Filter Pills & Daily Table */
+    .emp-filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 12px 16px 6px;
+    }
+    .emp-filter-btn {
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.12s;
+    }
+    .emp-filter-btn:hover {
+        border-color: #107c41;
+        color: #107c41;
+    }
+    .emp-filter-btn.active {
+        background: #107c41;
+        border-color: #107c41;
+        color: #ffffff;
+    }
+    .emp-table-wrap {
+        overflow-x: auto;
+        padding: 6px 14px 14px;
     }
     .emp-table {
         width: 100%;
@@ -262,28 +429,41 @@
     }
     .emp-table th {
         text-align: left;
-        font-size: 11px;
-        font-weight: 700;
+        font-size: 10.5px;
+        font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #94a3b8;
-        padding: 8px 10px;
+        padding: 8px 8px;
         border-bottom: 1px solid #f1f5f9;
+        white-space: nowrap;
     }
     .emp-table td {
-        padding: 9px 10px;
+        padding: 9px 8px;
         border-bottom: 1px solid #f8fafc;
         color: #1e293b;
         font-weight: 500;
+        vertical-align: middle;
     }
     .emp-table tr:last-child td {
         border-bottom: none;
+    }
+    .emp-table tr.is-hidden {
+        display: none;
+    }
+    .emp-pill-xs {
+        display: inline-block;
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
     }
     .emp-empty {
         font-size: 13px;
         color: #94a3b8;
         text-align: center;
-        padding: 18px 8px;
+        padding: 20px 8px;
     }
 </style>
 
@@ -305,15 +485,23 @@
                     @endif
                 </h2>
                 <div class="emp-hero-sub">
-                    <span>
-                        {{ $primaryRole ? $primaryRole->getNameForGender($employee->gender ?? 'male') : 'Vəzifə təyin edilməyib' }}
-                    </span>
+                    <span>{{ $primaryRole ? $primaryRole->getNameForGender($employee->gender ?? 'male') : 'Vəzifə təyin edilməyib' }}</span>
                     <span>&bull;</span>
                     <span>{{ $primaryBranch ? $primaryBranch->name : 'Baş Ofis (Portal Games)' }}</span>
                     @if($employee->phone)
                         <span>&bull;</span>
                         <span><i class="bi bi-telephone"></i> {{ $employee->phone }}</span>
                     @endif
+                    <span>&bull;</span>
+                    <span>
+                        @if(!$employee->requires_qr)
+                            QR tələb olunmur
+                        @elseif($hasDevice)
+                            <span style="color:#107c41;font-weight:700;">QR cihaz bağlıdır</span>
+                        @else
+                            QR cihaz bağlanmayıb
+                        @endif
+                    </span>
                 </div>
             </div>
         </div>
@@ -330,59 +518,142 @@
         </div>
     </div>
 
-    {{-- 4 Quick Stat Cards --}}
-    <div class="emp-stats-grid">
-        <div class="emp-stat-card">
-            <div class="emp-stat-k">İşə qəbul tarixi</div>
-            <div class="emp-stat-v">{{ $employee->hire_date ? $employee->hire_date->format('d.m.Y') : '—' }}</div>
-            <div class="emp-stat-c">
-                @if($employee->hire_date)
-                    {{ $employee->hire_date->diffForHumans(null, true) }}
+    {{-- Aylıq İş Saatı Analizi (3 əsas kart + 4 detal kartı + Son 6 ay seçici) --}}
+    <div class="emp-analytics-card">
+        <div class="emp-analytics-top">
+            <h3 class="emp-analytics-title">
+                <i class="bi bi-clock-history"></i>
+                Aylıq İş Saatı Analizi — {{ $report['selected_month_label'] }}
+            </h3>
+            <form method="GET" action="{{ route('employees.show', $employee) }}" style="margin:0;">
+                <select name="month" class="emp-month-select" onchange="this.form.submit()" aria-label="Ay seçimi (son 6 ay)">
+                    @foreach($report['available_months'] as $m)
+                        <option value="{{ $m['value'] }}" {{ $m['value'] === $report['selected_month'] ? 'selected' : '' }}>
+                            {{ $m['label'] }}
+                        </option>
+                    @endforeach
+                </select>
+            </form>
+        </div>
+
+        {{-- 3 Əsas Saat Bloku --}}
+        <div class="emp-hours-grid">
+            {{-- 1. Standart Aylıq Norma --}}
+            <div class="emp-hour-box" data-jump-filter="all">
+                <div class="emp-hour-k">
+                    <span>1. Standart Aylıq Norma</span>
+                    <span style="font-weight:600;color:#94a3b8;">{{ $norm['weekly_off_days'] }} off/həftə</span>
+                </div>
+                @if($norm['is_configured'])
+                    <div class="emp-hour-v">{{ $norm['formatted'] }}</div>
+                    <div class="emp-hour-sub">
+                        {{ $norm['working_days'] }} iş günü × {{ $norm['daily_formatted'] }}
+                        ({{ $norm['window_label'] }} · {{ $norm['off_days'] }} off çıxılıb)
+                    </div>
                 @else
-                    qeyd edilməyib
+                    <div class="emp-hour-v" style="font-size:17px;color:#64748b;margin-top:4px;">Təyin edilməyib</div>
+                    <div class="emp-hour-sub">
+                        İşçi redaktəsindən standart saat təyin etdikdə avtomatik hesablanır ({{ $norm['working_days'] }} iş günü · {{ $norm['off_days'] }} off).
+                    </div>
+                @endif
+            </div>
+
+            {{-- 2. Smenlər Üzrə Plan Saatı --}}
+            <div class="emp-hour-box" data-jump-filter="shift_plan">
+                <div class="emp-hour-k">
+                    <span>2. Smenlər Üzrə Plan</span>
+                    <span style="font-weight:600;color:#94a3b8;">{{ $plan['days'] }} smen</span>
+                </div>
+                <div class="emp-hour-v">{{ $plan['formatted'] }}</div>
+                <div class="emp-hour-sub">QR / Tabeldə seçilmiş saatlı smenlərin toplamı</div>
+                @if(!empty($plan['breakdown']))
+                    <div class="emp-breakdown-pills">
+                        @foreach($plan['breakdown'] as $sName => $sCount)
+                            <span class="emp-mini-pill">{{ $sCount }}× {{ $sName }}</span>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            {{-- 3. Faktiki İşlənmiş Saat (Smen daxili) --}}
+            <div class="emp-hour-box is-primary" data-jump-filter="all">
+                <div class="emp-hour-k">
+                    <span style="color:#166534;">3. Faktiki İşlənmiş (Smen Daxili)</span>
+                    <span style="color:#166534;">{{ $actual['worked_days'] }} gün</span>
+                </div>
+                <div class="emp-hour-v is-green">{{ $actual['formatted'] }}</div>
+                <div class="emp-hour-sub" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    @if($actual['comparison_target_minutes'] > 0)
+                        <span>
+                            Fərq:
+                            <strong style="color:{{ $actual['balance_minutes'] < 0 ? '#dc2626' : '#107c41' }};">
+                                {{ $actual['balance_formatted'] }}
+                            </strong>
+                            ({{ $actual['progress_pct'] }}%)
+                        </span>
+                    @else
+                        <span>Fasilələr çıxılmaqla smen daxili iş saatı</span>
+                    @endif
+                    @if($actual['missing_checkout_days'] > 0)
+                        <span class="emp-pill-xs" style="background:#fee2e2;color:#b91c1c;" data-jump-filter="missing_checkout">
+                            {{ $actual['missing_checkout_days'] }} çıxışsız
+                        </span>
+                    @endif
+                </div>
+                @if($actual['comparison_target_minutes'] > 0)
+                    <div class="emp-progress-track">
+                        <div class="emp-progress-fill" style="width:{{ $actual['progress_pct'] }}%;"></div>
+                    </div>
                 @endif
             </div>
         </div>
-        <div class="emp-stat-card">
-            <div class="emp-stat-k">Bu ay iş günü</div>
-            <div class="emp-stat-v" style="color:#107c41;">{{ $monthStats['worked_days'] }}</div>
-            <div class="emp-stat-c">QR giriş qeydi olan gün</div>
-        </div>
-        <div class="emp-stat-card">
-            <div class="emp-stat-k">Bu ay gecikmə</div>
-            <div class="emp-stat-v" style="color:{{ $monthStats['late_count'] > 0 ? '#d97706' : '#0f172a' }};">
-                {{ $monthStats['late_count'] }}
+
+        {{-- 4 Kliklənən Detal Kartı --}}
+        <div class="emp-extras-grid">
+            <div class="emp-extra-card" data-jump-filter="early_arrival">
+                <div class="emp-extra-k">Tez gəlmə (Erkən giriş)</div>
+                <div class="emp-extra-v" style="color:{{ $extras['early_arrival_minutes'] > 0 ? '#0369a1' : '#0f172a' }};">
+                    {{ $extras['early_arrival_formatted'] }}
+                </div>
+                <div class="emp-extra-c">{{ $extras['early_arrival_days'] }} gün · smendən tez giriş</div>
             </div>
-            <div class="emp-stat-c">
-                {{ $monthStats['late_minutes'] > 0 ? 'cəmi ' . $monthStats['late_minutes'] . ' dəqiqə' : 'gecikmə yoxdur' }}
+
+            <div class="emp-extra-card" data-jump-filter="overtime">
+                <div class="emp-extra-k">Artıq qalma (Gec çıxış)</div>
+                <div class="emp-extra-v" style="color:{{ $extras['overtime_minutes'] > 0 ? '#107c41' : '#0f172a' }};">
+                    {{ $extras['overtime_formatted'] }}
+                </div>
+                <div class="emp-extra-c">{{ $extras['overtime_days'] }} gün · smendən artıq qeyd</div>
             </div>
-        </div>
-        <div class="emp-stat-card">
-            <div class="emp-stat-k">QR / Cihaz</div>
-            <div class="emp-stat-v" style="font-size:17px;margin-top:9px;">
-                @if(!$employee->requires_qr)
-                    Tələb olunmur
-                @elseif($hasDevice)
-                    <span style="color:#107c41;">Cihaz bağlıdır</span>
-                @else
-                    <span style="color:#64748b;">Bağlanmayıb</span>
-                @endif
+
+            <div class="emp-extra-card" data-jump-filter="late">
+                <div class="emp-extra-k">Gecikmə & Tez çıxma</div>
+                <div class="emp-extra-v" style="color:{{ ($extras['late_minutes'] + $extras['early_leave_minutes']) > 0 ? '#d97706' : '#0f172a' }};">
+                    {{ $fmt($extras['late_minutes'] + $extras['early_leave_minutes']) }}
+                </div>
+                <div class="emp-extra-c">
+                    {{ $extras['late_days'] }} gecikmə · {{ $extras['early_leave_days'] }} tez çıxma
+                    @if($extras['excused_count'] > 0 || $extras['unexcused_count'] > 0)
+                        · {{ $extras['excused_count'] }} üzrlü / {{ $extras['unexcused_count'] }} üzrsüz
+                    @endif
+                </div>
             </div>
-            <div class="emp-stat-c">
-                @if($employee->work_start_time && $employee->work_end_time)
-                    Saat: {{ substr($employee->work_start_time, 0, 5) }} - {{ substr($employee->work_end_time, 0, 5) }}
-                @else
-                    Vəzifə qrafikinə əsasən
-                @endif
+
+            <div class="emp-extra-card" data-jump-filter="break">
+                <div class="emp-extra-k">Qısa ayrılmalar (Fasilə)</div>
+                <div class="emp-extra-v" style="color:{{ $extras['break_minutes'] > 0 ? '#7c3aed' : '#0f172a' }};">
+                    {{ $extras['break_formatted'] }}
+                </div>
+                <div class="emp-extra-c">{{ $extras['break_count'] }} dəfə · iş saatından çıxılıb</div>
             </div>
         </div>
     </div>
 
-    {{-- Main Content Grid --}}
+    {{-- Main 2-Column Content Grid --}}
     <div class="emp-body-grid">
         {{-- Left Column --}}
         <div class="emp-col">
-            {{-- Əsas Məlumatlar --}}
+            {{-- Əsas Məlumatlar (QR PIN, Sabit iş saatı və Status çıxarıldı) --}}
             <div class="emp-card">
                 <div class="emp-card-head">
                     <h3 class="emp-card-title"><i class="bi bi-person-vcard"></i> Əsas Məlumatlar</h3>
@@ -408,35 +679,13 @@
                         </div>
                         <div>
                             <div class="emp-info-label">İşə qəbul tarixi</div>
-                            <div class="emp-info-val">{{ $employee->hire_date ? $employee->hire_date->format('d.m.Y') : '—' }}</div>
+                            <div class="emp-info-val">
+                                {{ $employee->hire_date ? $employee->hire_date->format('d.m.Y') : '—' }}
+                            </div>
                         </div>
                         <div>
-                            <div class="emp-info-label">Status</div>
-                            <div class="emp-info-val">
-                                {{ $employee->status_label }}
-                                @if($employee->dismissal_date)
-                                    ({{ $employee->dismissal_date->format('d.m.Y') }})
-                                @endif
-                            </div>
-                        </div>
-                        @if($canEdit)
-                            <div>
-                                <div class="emp-info-label">QR PIN kod</div>
-                                <div class="emp-info-val" style="font-family:ui-monospace,monospace;">{{ $employee->pin_code ?: '—' }}</div>
-                            </div>
-                        @endif
-                        <div>
-                            <div class="emp-info-label">Sabit iş saatı</div>
-                            <div class="emp-info-val">
-                                @if($employee->work_start_time && $employee->work_end_time)
-                                    {{ substr($employee->work_start_time, 0, 5) }} – {{ substr($employee->work_end_time, 0, 5) }}
-                                    @if($employee->grace_period_minutes)
-                                        <span style="font-size:11.5px;color:#64748b;">(+{{ $employee->grace_period_minutes }} dəq güzəşt)</span>
-                                    @endif
-                                @else
-                                    —
-                                @endif
-                            </div>
+                            <div class="emp-info-label">Həftəlik Off Günü</div>
+                            <div class="emp-info-val">{{ $norm['weekly_off_days'] }} gün / həftə</div>
                         </div>
                     </div>
 
@@ -514,67 +763,13 @@
                     @endif
                 </div>
             </div>
-        </div>
-
-        {{-- Right Column --}}
-        <div class="emp-col">
-            {{-- Son QR Hərəkətləri --}}
-            <div class="emp-card">
-                <div class="emp-card-head">
-                    <h3 class="emp-card-title"><i class="bi bi-qr-code-scan"></i> Son QR Hərəkətləri</h3>
-                </div>
-                <div class="emp-card-body" style="padding:10px 14px;">
-                    @if($recentLogs->isNotEmpty())
-                        <table class="emp-table">
-                            <thead>
-                                <tr>
-                                    <th>Tarix</th>
-                                    <th>Filial</th>
-                                    <th>Hərəkət</th>
-                                    <th>Saat</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($recentLogs as $log)
-                                    @php
-                                        $typeLabel = match ($log->type) {
-                                            'check_in' => 'Giriş',
-                                            'check_out' => 'Çıxış',
-                                            'break_out' => 'Fasilə çıxış',
-                                            'break_in' => 'Fasilə dönüş',
-                                            default => $log->type,
-                                        };
-                                    @endphp
-                                    <tr>
-                                        <td>{{ $log->date ? $log->date->format('d.m.Y') : '—' }}</td>
-                                        <td>{{ $log->branch_name ?: $log->branch?->name ?: '—' }}</td>
-                                        <td>
-                                            {{ $typeLabel }}
-                                            @if($log->late_minutes > 0)
-                                                <span class="emp-badge" style="background:#fef3c7;color:#b45309;font-size:10px;padding:1px 6px;margin-left:4px;">
-                                                    +{{ $log->late_minutes }} dəq
-                                                </span>
-                                            @endif
-                                        </td>
-                                        <td style="font-family:ui-monospace,monospace;">
-                                            {{ $log->scanned_at ? $log->scanned_at->format('H:i') : '—' }}
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    @else
-                        <div class="emp-empty">Hələ QR davamiyyət qeydi yoxdur.</div>
-                    @endif
-                </div>
-            </div>
 
             {{-- Status və Vəzifə Tarixçəsi --}}
             <div class="emp-card">
                 <div class="emp-card-head">
-                    <h3 class="emp-card-title"><i class="bi bi-clock-history"></i> Status və Vəzifə Tarixçəsi</h3>
+                    <h3 class="emp-card-title"><i class="bi bi-journal-text"></i> Status və Vəzifə Tarixçəsi</h3>
                 </div>
-                <div class="emp-card-body" style="padding:10px 14px;">
+                <div class="emp-table-wrap">
                     @if($employee->statusHistories->isNotEmpty())
                         <table class="emp-table">
                             <thead>
@@ -585,9 +780,9 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($employee->statusHistories->take(10) as $hist)
+                                @foreach($employee->statusHistories->take(8) as $hist)
                                     <tr>
-                                        <td>{{ $hist->effective_date ? $hist->effective_date->format('d.m.Y') : $hist->created_at->format('d.m.Y') }}</td>
+                                        <td style="white-space:nowrap;">{{ $hist->effective_date ? $hist->effective_date->format('d.m.Y') : $hist->created_at->format('d.m.Y') }}</td>
                                         <td>{{ $hist->event_type }}</td>
                                         <td style="color:#64748b;">{{ $hist->note ?: '—' }}</td>
                                     </tr>
@@ -600,6 +795,192 @@
                 </div>
             </div>
         </div>
+
+        {{-- Right Column: Aylıq Gün-Gün Detallı Cədvəl --}}
+        <div class="emp-col">
+            <div class="emp-card" id="dailyBreakdownCard">
+                <div class="emp-card-head">
+                    <h3 class="emp-card-title">
+                        <i class="bi bi-calendar3"></i>
+                        Gün-Gün Saat Detalları — {{ $report['selected_month_label'] }}
+                    </h3>
+                    <span style="font-size:12px;color:#64748b;">{{ count($rows) }} gün qeydi</span>
+                </div>
+
+                <div class="emp-filter-bar" id="dailyFilterBar">
+                    <button type="button" class="emp-filter-btn active" data-filter="all">Hamısı</button>
+                    <button type="button" class="emp-filter-btn" data-filter="shift_plan">Smen planı</button>
+                    <button type="button" class="emp-filter-btn" data-filter="missing_checkout">Çıxışsız</button>
+                    <button type="button" class="emp-filter-btn" data-filter="early_arrival">Tez gəlmə</button>
+                    <button type="button" class="emp-filter-btn" data-filter="overtime">Artıq qalma</button>
+                    <button type="button" class="emp-filter-btn" data-filter="late">Gecikmə / Tez çıxma</button>
+                    <button type="button" class="emp-filter-btn" data-filter="break">Fasilə</button>
+                </div>
+
+                <div class="emp-table-wrap">
+                    @if(!empty($rows))
+                        <table class="emp-table" id="dailyBreakdownTable">
+                            <thead>
+                                <tr>
+                                    <th>Tarix</th>
+                                    <th>Smen (Plan)</th>
+                                    <th>Giriş – Çıxış</th>
+                                    <th>Smen Daxili</th>
+                                    <th>Tez / Artıq</th>
+                                    <th>Fasilə & Qeyd</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($rows as $r)
+                                    @php
+                                        $tags = ['all'];
+                                        if ($r['has_shift_plan']) $tags[] = 'shift_plan';
+                                        if ($r['missing_checkout']) $tags[] = 'missing_checkout';
+                                        if ($r['early_arrival_minutes'] > 0) $tags[] = 'early_arrival';
+                                        if ($r['overtime_minutes'] > 0) $tags[] = 'overtime';
+                                        if ($r['has_late_or_early']) $tags[] = 'late';
+                                        if ($r['has_break']) $tags[] = 'break';
+                                    @endphp
+                                    <tr data-row-tags="{{ implode(' ', $tags) }}">
+                                        <td style="white-space:nowrap;">
+                                            <div style="font-weight:700;color:#0f172a;">{{ $r['date_label'] }}</div>
+                                            <div style="font-size:11px;color:#94a3b8;">{{ $r['weekday'] }}{{ $r['branch_name'] ? ' · ' . $r['branch_name'] : '' }}</div>
+                                        </td>
+                                        <td>
+                                            <div style="font-weight:700;">{{ $r['shift_name'] }}</div>
+                                            @if($r['shift_window'])
+                                                <div style="font-size:11px;color:#64748b;font-family:ui-monospace,monospace;">
+                                                    {{ $r['shift_window'] }} ({{ $fmt($r['plan_minutes']) }})
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td style="white-space:nowrap;font-family:ui-monospace,monospace;">
+                                            @if($r['check_in'])
+                                                <span>{{ $r['check_in'] }}</span>
+                                                <span style="color:#94a3b8;">–</span>
+                                                @if($r['check_out'])
+                                                    <span>{{ $r['check_out'] }}</span>
+                                                    @if($r['is_overnight_checkout'])
+                                                        <span class="emp-pill-xs" style="background:#e0f2fe;color:#0369a1;font-family:inherit;">+1g</span>
+                                                    @endif
+                                                @else
+                                                    <span class="emp-pill-xs" style="background:#fee2e2;color:#b91c1c;font-family:inherit;">Çıxış vurulmayıb</span>
+                                                @endif
+                                            @else
+                                                <span style="color:#94a3b8;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="white-space:nowrap;">
+                                            @if($r['missing_checkout'])
+                                                <span style="color:#b91c1c;font-weight:700;">0 dəq</span>
+                                            @elseif($r['worked_minutes'] > 0)
+                                                <strong style="color:#107c41;">{{ $fmt($r['worked_minutes']) }}</strong>
+                                            @else
+                                                <span style="color:#94a3b8;">—</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
+                                                @if($r['early_arrival_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#e0f2fe;color:#0369a1;">
+                                                        -{{ $fmt($r['early_arrival_minutes']) }} tez
+                                                    </span>
+                                                @endif
+                                                @if($r['overtime_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#dcfce7;color:#166534;">
+                                                        +{{ $fmt($r['overtime_minutes']) }} artıq
+                                                    </span>
+                                                @endif
+                                                @if($r['early_arrival_minutes'] === 0 && $r['overtime_minutes'] === 0)
+                                                    <span style="color:#94a3b8;">—</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
+                                                @if($r['break_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#f3e8ff;color:#6b21a8;"
+                                                          title="{{ implode(', ', $r['break_reasons']) }}">
+                                                        -{{ $fmt($r['break_minutes']) }} fasilə
+                                                    </span>
+                                                @endif
+                                                @if($r['late_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#fef3c7;color:#b45309;">
+                                                        +{{ $r['late_minutes'] }} dəq gecikmə
+                                                    </span>
+                                                @endif
+                                                @if($r['early_leave_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#ffedd5;color:#c2410c;">
+                                                        -{{ $r['early_leave_minutes'] }} dəq tez çıxma
+                                                    </span>
+                                                @endif
+                                                @if($r['hr_review_status'] === 'excused')
+                                                    <span class="emp-pill-xs" style="background:#dcfce7;color:#166534;">Üzrlü</span>
+                                                @elseif($r['hr_review_status'] === 'unexcused')
+                                                    <span class="emp-pill-xs" style="background:#fee2e2;color:#b91c1c;">Üzrsüz</span>
+                                                @endif
+                                                @if($r['break_minutes'] === 0 && $r['late_minutes'] === 0 && $r['early_leave_minutes'] === 0 && !$r['hr_review_status'])
+                                                    <span style="color:#94a3b8;">—</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <div class="emp-empty" id="dailyFilterEmpty" style="display:none;">
+                            Seçilmiş filtr üzrə bu ayda qeyd yoxdur.
+                        </div>
+                    @else
+                        <div class="emp-empty">Seçilmiş ay üzrə smen və ya QR davamiyyət qeydi yoxdur.</div>
+                    @endif
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const filterButtons = document.querySelectorAll('#dailyFilterBar [data-filter]');
+    const tableRows = document.querySelectorAll('#dailyBreakdownTable tbody tr');
+    const emptyMsg = document.getElementById('dailyFilterEmpty');
+    const breakdownCard = document.getElementById('dailyBreakdownCard');
+
+    function applyFilter(filterKey, scrollToTable = false) {
+        filterButtons.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.filter === filterKey);
+        });
+
+        let visibleCount = 0;
+        tableRows.forEach(tr => {
+            const tags = (tr.dataset.rowTags || '').split(' ');
+            const show = filterKey === 'all' || tags.includes(filterKey);
+            tr.classList.toggle('is-hidden', !show);
+            if (show) visibleCount++;
+        });
+
+        if (emptyMsg) {
+            emptyMsg.style.display = (tableRows.length > 0 && visibleCount === 0) ? 'block' : 'none';
+        }
+
+        if (scrollToTable && breakdownCard) {
+            breakdownCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    filterButtons.forEach(btn => {
+        btn.addEventListener('click', () => applyFilter(btn.dataset.filter, false));
+    });
+
+    document.querySelectorAll('[data-jump-filter]').forEach(card => {
+        card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyFilter(card.dataset.jumpFilter, true);
+        });
+    });
+})();
+</script>
+@endpush

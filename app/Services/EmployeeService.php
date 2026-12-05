@@ -105,6 +105,7 @@ class EmployeeService
                 'work_start_time' => !empty($data['work_start_time']) ? $data['work_start_time'] : null,
                 'work_end_time' => !empty($data['work_end_time']) ? $data['work_end_time'] : null,
                 'grace_period_minutes' => isset($data['grace_period_minutes']) && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null,
+                'weekly_off_days' => isset($data['weekly_off_days']) && $data['weekly_off_days'] !== '' ? max(0, min(6, (int) $data['weekly_off_days'])) : 1,
                 'registered_device_uuid' => $data['registered_device_uuid'] ?? null,
                 'note' => $data['note'] ?? null,
             ]);
@@ -193,6 +194,7 @@ class EmployeeService
                 'work_start_time' => array_key_exists('work_start_time', $data) ? (!empty($data['work_start_time']) ? $data['work_start_time'] : null) : $employee->work_start_time,
                 'work_end_time' => array_key_exists('work_end_time', $data) ? (!empty($data['work_end_time']) ? $data['work_end_time'] : null) : $employee->work_end_time,
                 'grace_period_minutes' => array_key_exists('grace_period_minutes', $data) ? ($data['grace_period_minutes'] !== null && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null) : $employee->grace_period_minutes,
+                'weekly_off_days' => array_key_exists('weekly_off_days', $data) ? ($data['weekly_off_days'] !== null && $data['weekly_off_days'] !== '' ? max(0, min(6, (int) $data['weekly_off_days'])) : 1) : ($employee->weekly_off_days ?? 1),
                 'registered_device_uuid' => array_key_exists('registered_device_uuid', $data) ? $data['registered_device_uuid'] : $employee->registered_device_uuid,
                 'note' => $data['note'] ?? $employee->note,
             ]);

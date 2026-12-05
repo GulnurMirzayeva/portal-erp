@@ -8,6 +8,7 @@ use App\Models\AttendanceWorker;
 use App\Models\Employee;
 use App\Models\WorkerType;
 use App\Services\EmployeeService;
+use App\Services\EmployeeWorkHoursService;
 use App\Services\PortalWebsiteService;
 use Carbon\Carbon;
 use Exception;
@@ -19,7 +20,8 @@ use Illuminate\View\View;
 class EmployeeController extends Controller
 {
     public function __construct(
-        protected EmployeeService $employeeService
+        protected EmployeeService $employeeService,
+        protected EmployeeWorkHoursService $workHoursService
     ) {}
 
     /**
@@ -60,9 +62,9 @@ class EmployeeController extends Controller
     }
 
     /**
-     * İşçinin fərdi profil səhifəsi (bütün mövcud məlumatlarla avtomatik).
+     * İşçinin fərdi profil səhifəsi (aylıq iş saatı analizi və mövcud məlumatlarla).
      */
-    public function show(Employee $employee): View
+    public function show(Request $request, Employee $employee): View
     {
         $employee->load([
             'workerTypes',
@@ -71,56 +73,20 @@ class EmployeeController extends Controller
             'statusHistories.createdByUser',
         ]);
 
-        // QR davamiyyət məlumatları (varsa)
-        $portalWorkerId = $employee->portal_worker_id ?: $employee->id;
-        $attWorker = AttendanceWorker::where('portal_worker_id', $portalWorkerId)->first();
-        if (!$attWorker && !empty($employee->registered_device_uuid)) {
-            $attWorker = AttendanceWorker::where('registered_device_uuid', $employee->registered_device_uuid)->first();
-        }
-
-        $recentLogs = collect();
-        $monthStats = [
-            'worked_days' => 0,
-            'late_count' => 0,
-            'late_minutes' => 0,
-        ];
-
-        if ($attWorker) {
-            $recentLogs = AttendanceLog::with(['branch', 'timeType'])
-                ->where('worker_id', $attWorker->id)
-                ->where('status', 'success')
-                ->orderByDesc('scanned_at')
-                ->limit(10)
-                ->get();
-
-            $monthStart = Carbon::now()->startOfMonth()->toDateString();
-            $monthEnd = Carbon::now()->endOfMonth()->toDateString();
-
-            $monthCheckIns = AttendanceLog::where('worker_id', $attWorker->id)
-                ->where('status', 'success')
-                ->where('type', 'check_in')
-                ->whereBetween('date', [$monthStart, $monthEnd])
-                ->get();
-
-            $monthStats['worked_days'] = $monthCheckIns
-                ->map(fn ($l) => $l->date?->toDateString())
-                ->filter()
-                ->unique()
-                ->count();
-            $monthStats['late_count'] = $monthCheckIns->where('late_minutes', '>', 0)->count();
-            $monthStats['late_minutes'] = (int) $monthCheckIns->sum('late_minutes');
-        }
+        $report = $this->workHoursService->buildMonthlyReport(
+            $employee,
+            $request->query('month')
+        );
 
         $canEdit = auth()->user()?->hasAnyRole(['Admin', 'HR'])
             || auth()->user()?->can('employees.edit');
 
-        return view('employees.show', compact(
-            'employee',
-            'attWorker',
-            'recentLogs',
-            'monthStats',
-            'canEdit'
-        ));
+        return view('employees.show', [
+            'employee' => $employee,
+            'report' => $report,
+            'attWorker' => $report['att_worker'],
+            'canEdit' => $canEdit,
+        ]);
     }
 
     /**
@@ -165,6 +131,7 @@ class EmployeeController extends Controller
             'work_start_time' => 'nullable|date_format:H:i',
             'work_end_time' => 'nullable|date_format:H:i',
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
+            'weekly_off_days' => 'nullable|integer|min:0|max:6',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',
@@ -224,6 +191,7 @@ class EmployeeController extends Controller
             'work_start_time' => 'nullable|date_format:H:i',
             'work_end_time' => 'nullable|date_format:H:i',
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
+            'weekly_off_days' => 'nullable|integer|min:0|max:6',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',

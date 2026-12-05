@@ -32,6 +32,7 @@ class Employee extends Model
         'work_start_time',
         'work_end_time',
         'grace_period_minutes',
+        'weekly_off_days',
         'registered_device_uuid',
         'note',
     ];
@@ -42,6 +43,7 @@ class Employee extends Model
             'is_intern' => 'boolean',
             'requires_qr' => 'boolean',
             'grace_period_minutes' => 'integer',
+            'weekly_off_days' => 'integer',
             'hire_date' => 'date',
             'dismissal_date' => 'date',
         ];
