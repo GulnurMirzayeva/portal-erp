@@ -16,11 +16,12 @@
             $gameNames = $node['requires_game'] ? $emp->games->pluck('game_name')->implode(' ') : '';
             $searchText = mb_strtolower(trim($roleTitle . ' ' . $emp->full_name . ' ' . $gameNames));
         @endphp
-        <div class="org-node org-person-card {{ $isHighlight ? 'is-highlight' : '' }}"
-             data-org-node
-             data-emp-id="{{ $emp->id }}"
-             data-emp-name="{{ mb_strtolower($emp->full_name) }}"
-             data-search="{{ $searchText }}">
+        <a href="{{ route('employees.show', $emp) }}"
+           class="org-node org-person-card {{ $isHighlight ? 'is-highlight' : '' }}"
+           data-org-node
+           data-emp-id="{{ $emp->id }}"
+           data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+           data-search="{{ $searchText }}">
             <div class="org-node-head">
                 <span class="org-node-title">{{ $roleTitle }}</span>
             </div>
@@ -45,7 +46,7 @@
                     @endforeach
                 </div>
             @endif
-        </div>
+        </a>
     @else
         {{-- 2 və ya daha çox işçi olduqda hər işçi öz ayrı kartında görünür --}}
         <div class="org-group-box {{ $layout === 'vertical' ? 'is-vertical' : '' }}">
@@ -58,11 +59,12 @@
                         $gameNames = $node['requires_game'] ? $emp->games->pluck('game_name')->implode(' ') : '';
                         $searchText = mb_strtolower(trim($roleTitle . ' ' . $node['title'] . ' ' . $emp->full_name . ' ' . $gameNames));
                     @endphp
-                    <div class="org-node org-person-card {{ $isHighlight ? 'is-highlight' : '' }}"
-                         data-org-node
-                         data-emp-id="{{ $emp->id }}"
-                         data-emp-name="{{ mb_strtolower($emp->full_name) }}"
-                         data-search="{{ $searchText }}">
+                    <a href="{{ route('employees.show', $emp) }}"
+                       class="org-node org-person-card {{ $isHighlight ? 'is-highlight' : '' }}"
+                       data-org-node
+                       data-emp-id="{{ $emp->id }}"
+                       data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+                       data-search="{{ $searchText }}">
                         <div class="org-node-head">
                             <span class="org-node-title">{{ $roleTitle }}</span>
                         </div>
@@ -87,7 +89,7 @@
                                 @endforeach
                             </div>
                         @endif
-                    </div>
+                    </a>
                 @endforeach
             </div>
         </div>

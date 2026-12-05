@@ -138,6 +138,7 @@ class OrgStructureController extends Controller
                         'is_primary' => $primaryBranch && $primaryBranch->id === $b->id,
                     ])->values()->all(),
                     'games' => $e->games->pluck('game_name')->filter()->values()->all(),
+                    'show_url' => route('employees.show', $e),
                     'edit_url' => $canEditEmployees ? route('employees.edit', $e) : null,
                 ],
             ];

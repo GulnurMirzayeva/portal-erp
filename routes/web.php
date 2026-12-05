@@ -242,6 +242,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/import', [EmployeeController::class, 'import'])
             ->middleware('role_or_permission:Admin|HR|employees.create')
             ->name('import');
+        Route::get('/{employee}', [EmployeeController::class, 'show'])
+            ->middleware('role_or_permission:Admin|Director|HR|employees.view')
+            ->name('show');
         Route::get('/{employee}/edit', [EmployeeController::class, 'edit'])
             ->middleware('role_or_permission:Admin|HR|employees.edit')
             ->name('edit');

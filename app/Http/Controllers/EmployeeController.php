@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendanceBranch;
+use App\Models\AttendanceLog;
+use App\Models\AttendanceWorker;
 use App\Models\Employee;
 use App\Models\WorkerType;
 use App\Services\EmployeeService;
 use App\Services\PortalWebsiteService;
+use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +56,70 @@ class EmployeeController extends Controller
             'branches',
             'workerTypes',
             'filters'
+        ));
+    }
+
+    /**
+     * İşçinin fərdi profil səhifəsi (bütün mövcud məlumatlarla avtomatik).
+     */
+    public function show(Employee $employee): View
+    {
+        $employee->load([
+            'workerTypes',
+            'branches',
+            'games',
+            'statusHistories.createdByUser',
+        ]);
+
+        // QR davamiyyət məlumatları (varsa)
+        $portalWorkerId = $employee->portal_worker_id ?: $employee->id;
+        $attWorker = AttendanceWorker::where('portal_worker_id', $portalWorkerId)->first();
+        if (!$attWorker && !empty($employee->registered_device_uuid)) {
+            $attWorker = AttendanceWorker::where('registered_device_uuid', $employee->registered_device_uuid)->first();
+        }
+
+        $recentLogs = collect();
+        $monthStats = [
+            'worked_days' => 0,
+            'late_count' => 0,
+            'late_minutes' => 0,
+        ];
+
+        if ($attWorker) {
+            $recentLogs = AttendanceLog::with(['branch', 'timeType'])
+                ->where('worker_id', $attWorker->id)
+                ->where('status', 'success')
+                ->orderByDesc('scanned_at')
+                ->limit(10)
+                ->get();
+
+            $monthStart = Carbon::now()->startOfMonth()->toDateString();
+            $monthEnd = Carbon::now()->endOfMonth()->toDateString();
+
+            $monthCheckIns = AttendanceLog::where('worker_id', $attWorker->id)
+                ->where('status', 'success')
+                ->where('type', 'check_in')
+                ->whereBetween('date', [$monthStart, $monthEnd])
+                ->get();
+
+            $monthStats['worked_days'] = $monthCheckIns
+                ->map(fn ($l) => $l->date?->toDateString())
+                ->filter()
+                ->unique()
+                ->count();
+            $monthStats['late_count'] = $monthCheckIns->where('late_minutes', '>', 0)->count();
+            $monthStats['late_minutes'] = (int) $monthCheckIns->sum('late_minutes');
+        }
+
+        $canEdit = auth()->user()?->hasAnyRole(['Admin', 'HR'])
+            || auth()->user()?->can('employees.edit');
+
+        return view('employees.show', compact(
+            'employee',
+            'attWorker',
+            'recentLogs',
+            'monthStats',
+            'canEdit'
         ));
     }
 

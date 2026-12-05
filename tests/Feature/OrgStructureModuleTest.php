@@ -204,7 +204,24 @@ class OrgStructureModuleTest extends TestCase
             ->get(route('structure.index', ['scope' => $activeBranch->id]));
         $branchResp->assertOk()
             ->assertSeeInOrder(['28 Mall Filialı', 'Administrator', 'Amin Əsgərov', 'Resepşn'])
+            ->assertSee(route('employees.show', $branchEmp))
             ->assertDontSee('vakant')
             ->assertDontSee('Köhnə İşçi');
+
+        // 3. İşçi profili səhifəsi hər işçi üçün avtomatik açılmalıdır
+        $this->actingAs($this->hrUser)
+            ->get(route('employees.show', $branchEmp))
+            ->assertOk()
+            ->assertSee('Amin Əsgərov')
+            ->assertSee('28 Mall Filialı')
+            ->assertSee('Administrator')
+            ->assertSee('Resepşn');
+
+        $this->actingAs($this->directorUser)
+            ->get(route('employees.show', $dirEmp))
+            ->assertOk()
+            ->assertSee('Azər Məmmədov')
+            ->assertSee('Direktor')
+            ->assertDontSee('Redaktə et');
     }
 }

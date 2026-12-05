@@ -998,7 +998,9 @@
                                     </div>
                                     <div>
                                         <div class="worker-name">
-                                            <span>{{ $emp->full_name }}</span>
+                                            <a href="{{ route('employees.show', $emp) }}" style="color:inherit;text-decoration:none;" onmouseover="this.style.color='#107c41'" onmouseout="this.style.color='inherit'">
+                                                {{ $emp->full_name }}
+                                            </a>
                                             @if($emp->gender === 'female')
                                                 <span style="color: #be185d; font-size: 10.5px; font-weight: 700;">(Qadın)</span>
                                             @endif

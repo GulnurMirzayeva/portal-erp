@@ -280,6 +280,8 @@
     }
     .org-person-card {
         cursor: pointer;
+        text-decoration: none;
+        color: inherit;
     }
     .org-node:hover {
         border-color: #107c41;
@@ -719,11 +721,12 @@
                                 <div class="org-group-label">Vəzifəsi təyin edilməmiş · {{ $branchChart['unassigned']->count() }}</div>
                                 <div class="org-group-cards is-vertical">
                                     @foreach($branchChart['unassigned'] as $emp)
-                                        <div class="org-node org-person-card"
-                                             data-org-node
-                                             data-emp-id="{{ $emp->id }}"
-                                             data-emp-name="{{ mb_strtolower($emp->full_name) }}"
-                                             data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
+                                        <a href="{{ route('employees.show', $emp) }}"
+                                           class="org-node org-person-card"
+                                           data-org-node
+                                           data-emp-id="{{ $emp->id }}"
+                                           data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+                                           data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
                                             <div class="org-node-head"><span class="org-node-title">Vəzifəsiz</span></div>
                                             <div class="org-emp-name-row">
                                                 <span class="org-emp-name">{{ $emp->full_name }}</span>
@@ -731,7 +734,7 @@
                                                     <span class="org-pill org-pill-intern">stajor</span>
                                                 @endif
                                             </div>
-                                        </div>
+                                        </a>
                                     @endforeach
                                 </div>
                             </div>
@@ -808,11 +811,12 @@
                                 <div class="org-group-label">Vəzifəsi təyin edilməmiş · {{ $officeChart['unassigned']->count() }}</div>
                                 <div class="org-group-cards is-vertical">
                                     @foreach($officeChart['unassigned'] as $emp)
-                                        <div class="org-node org-person-card"
-                                             data-org-node
-                                             data-emp-id="{{ $emp->id }}"
-                                             data-emp-name="{{ mb_strtolower($emp->full_name) }}"
-                                             data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
+                                        <a href="{{ route('employees.show', $emp) }}"
+                                           class="org-node org-person-card"
+                                           data-org-node
+                                           data-emp-id="{{ $emp->id }}"
+                                           data-emp-name="{{ mb_strtolower($emp->full_name) }}"
+                                           data-search="vəzifəsiz {{ mb_strtolower($emp->full_name) }}">
                                             <div class="org-node-head"><span class="org-node-title">Vəzifəsiz</span></div>
                                             <div class="org-emp-name-row">
                                                 <span class="org-emp-name">{{ $emp->full_name }}</span>
@@ -820,7 +824,7 @@
                                                     <span class="org-pill org-pill-intern">stajor</span>
                                                 @endif
                                             </div>
-                                        </div>
+                                        </a>
                                     @endforeach
                                 </div>
                             </div>
@@ -879,17 +883,6 @@
     </div>
 @endif
 
-{{-- İşçi Detal Modalı --}}
-<div class="org-modal-backdrop" id="empDetailModal">
-    <div class="org-modal" role="dialog" aria-modal="true">
-        <div class="org-modal-head">
-            <h3 class="org-modal-title" id="empModalName">—</h3>
-            <button type="button" class="org-modal-close" data-close-modal="empDetailModal">&times;</button>
-        </div>
-        <div class="org-modal-body" id="empModalBody"></div>
-    </div>
-</div>
-
 {{-- Bir neçə vəzifədə olanlar Modalı --}}
 <div class="org-modal-backdrop" id="multiRoleModal">
     <div class="org-modal" role="dialog" aria-modal="true">
@@ -940,59 +933,6 @@
         }
     });
 
-    function showEmployeeDetail(empId) {
-        const emp = employeeDetails[empId];
-        if (!emp) return;
-
-        document.getElementById('empModalName').textContent = emp.full_name;
-
-        const badges = [];
-        badges.push('<span class="org-tag is-primary">Aktiv</span>');
-        if (emp.is_intern) badges.push('<span class="org-pill org-pill-intern" style="padding:4px 10px;font-size:12px;">Stajor</span>');
-        if (emp.phone) badges.push(`<span class="org-tag"><i class="bi bi-telephone"></i> ${esc(emp.phone)}</span>`);
-        if (emp.work_hours) badges.push(`<span class="org-tag"><i class="bi bi-clock"></i> ${esc(emp.work_hours)}</span>`);
-
-        const rolesHtml = emp.roles.length
-            ? emp.roles.map(r => `<span class="org-tag ${r.is_primary ? 'is-primary' : ''}">${esc(r.name)}${r.is_primary ? ' (əsas)' : ''}</span>`).join('')
-            : '<span class="org-emp-sub">Təyin edilməyib</span>';
-
-        const branchesHtml = emp.branches.length
-            ? emp.branches.map(b => `<span class="org-tag ${b.is_primary ? 'is-primary' : ''}">${esc(b.name)}${b.is_primary && emp.branches.length > 1 ? ' (əsas)' : ''}</span>`).join('')
-            : '<span class="org-tag">Baş Ofis (Portal Games)</span>';
-
-        const gamesHtml = emp.games.length
-            ? `<div><div class="org-modal-section-label">Oyunlar</div><div class="org-modal-tags">${emp.games.map(g => `<span class="org-tag">${esc(g)}</span>`).join('')}</div></div>`
-            : '';
-
-        const editHtml = emp.edit_url
-            ? `<div style="padding-top:6px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;">
-                   <a href="${esc(emp.edit_url)}" class="btn btn-sm" style="background:#107c41;color:#fff;border-radius:8px;padding:7px 14px;font-weight:600;text-decoration:none;">
-                       İşçi kartına keç <i class="bi bi-arrow-right"></i>
-                   </a>
-               </div>`
-            : '';
-
-        document.getElementById('empModalBody').innerHTML = `
-            <div class="org-modal-tags">${badges.join('')}</div>
-            <div>
-                <div class="org-modal-section-label">Vəzifələr</div>
-                <div class="org-modal-tags">${rolesHtml}</div>
-            </div>
-            <div>
-                <div class="org-modal-section-label">Filiallar</div>
-                <div class="org-modal-tags">${branchesHtml}</div>
-            </div>
-            ${gamesHtml}
-            ${editHtml}
-        `;
-
-        openModal('empDetailModal');
-    }
-
-    document.querySelectorAll('[data-emp-id]').forEach(el => {
-        el.addEventListener('click', () => showEmployeeDetail(el.dataset.empId));
-    });
-
     const multiBtn = document.getElementById('openMultiRoleBtn');
     if (multiBtn) {
         multiBtn.addEventListener('click', () => {
@@ -1003,22 +943,15 @@
                 const roles = emp.roles.map(r => r.name).join(' + ');
                 const branches = emp.branches.length ? emp.branches.map(b => b.name).join(', ') : 'Baş Ofis';
                 return `
-                    <div class="org-multi-row" data-jump-emp="${emp.id}">
+                    <a href="${esc(emp.show_url)}" class="org-multi-row" style="text-decoration:none;color:inherit;">
                         <div>
                             <div class="org-emp-name">${esc(emp.full_name)}</div>
                             <div class="org-emp-sub">${esc(roles || '—')} · ${esc(branches)}</div>
                         </div>
                         <i class="bi bi-chevron-right" style="color:#94a3b8;"></i>
-                    </div>
+                    </a>
                 `;
             }).join('');
-
-            body.querySelectorAll('[data-jump-emp]').forEach(row => {
-                row.addEventListener('click', () => {
-                    closeModal('multiRoleModal');
-                    showEmployeeDetail(row.dataset.jumpEmp);
-                });
-            });
 
             openModal('multiRoleModal');
         });
