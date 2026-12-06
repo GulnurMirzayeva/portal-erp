@@ -629,6 +629,10 @@
                     <label class="att-field-label">Bağışlama Vaxtı (Dəqiqə)</label>
                     <input type="number" name="grace_period_minutes" value="{{ old('grace_period_minutes', $employee->grace_period_minutes) }}" class="att-input-standard" min="0" max="240" placeholder="15">
                 </div>
+                <div class="form-field-group">
+                    <label class="att-field-label">İllik Məzuniyyət Günü</label>
+                    <input type="number" name="annual_vacation_days" value="{{ old('annual_vacation_days', $employee->annual_vacation_days ?? 21) }}" class="att-input-standard" min="0" max="365" placeholder="21">
+                </div>
             </div>
         </div>
     </div>

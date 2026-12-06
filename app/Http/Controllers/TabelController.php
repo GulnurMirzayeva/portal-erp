@@ -7,6 +7,7 @@ use App\Models\AttendanceLog;
 use App\Models\AttendanceWorker;
 use App\Models\Employee;
 use App\Models\EmployeeSchedule;
+use App\Models\HrDocument;
 use App\Models\WorkerTimeType;
 use App\Services\WorkerTimeTypeService;
 use Carbon\Carbon;
@@ -103,12 +104,22 @@ class TabelController extends Controller
                 ];
             }
 
+            $hourlyLeaves = HrDocument::whereIn('employee_id', $employeeIds)
+                ->where('type', HrDocument::TYPE_LEAVE)
+                ->where('sub_type', 'hourly_leave')
+                ->where('status', HrDocument::STATUS_APPROVED)
+                ->whereDate('start_date', '>=', $monthStart->toDateString())
+                ->whereDate('start_date', '<=', $monthEnd->toDateString())
+                ->get()
+                ->groupBy(fn (HrDocument $d) => $d->employee_id . '_' . $d->start_date->toDateString());
+
             $monthlyData = [
                 'month' => $monthStart->format('Y-m'),
                 'month_title' => $this->azMonthName($monthStart->month) . ' ' . $monthStart->year,
                 'days' => $days,
                 'schedules' => $schedules,
                 'monthLogs' => $monthLogs,
+                'hourlyLeaves' => $hourlyLeaves,
             ];
         } else {
             $dayCarbon = Carbon::parse($date);
@@ -140,6 +151,14 @@ class TabelController extends Controller
                 ->get()
                 ->filter(fn ($l) => $l->scanned_at && (int) $l->scanned_at->format('H') < 7)
                 ->groupBy('worker_id');
+
+            $dayHourlyLeavesByEmp = HrDocument::whereIn('employee_id', $employeeIds)
+                ->where('type', HrDocument::TYPE_LEAVE)
+                ->where('sub_type', 'hourly_leave')
+                ->where('status', HrDocument::STATUS_APPROVED)
+                ->whereDate('start_date', $dayStr)
+                ->get()
+                ->groupBy('employee_id');
 
             $rows = [];
             foreach ($employees as $emp) {
@@ -225,6 +244,7 @@ class TabelController extends Controller
                     'is_overnight_checkout' => $lastCheckOut && $lastCheckOut->scanned_at && $lastCheckOut->scanned_at->toDateString() !== $dayStr,
                     'visited_branches' => $visitedBranches,
                     'breaks' => $breaks,
+                    'hourly_leaves' => $dayHourlyLeavesByEmp->get($emp->id, collect()),
                     'review_logs' => $reviewLogs,
                 ];
             }

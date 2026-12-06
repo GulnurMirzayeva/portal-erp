@@ -200,9 +200,12 @@
             @endif
 
             {{-- HR / İşçilər Modulu --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view'))
+            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view') || auth()->user()->can('hr-documents.view'))
             @php
-                $isHrActive = request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*') || request()->routeIs('tabel.*') || request()->routeIs('structure.*') || request()->routeIs('employees.*');
+                $isEmployeesSubActive = request()->routeIs('employees.*') || request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*');
+                $isDocumentsSubActive = request()->routeIs('hr-documents.*');
+                $activeDocType = request()->query('type', 'explanation');
+                $isHrActive = request()->routeIs('structure.*') || $isEmployeesSubActive || request()->routeIs('tabel.*') || $isDocumentsSubActive;
             @endphp
             <li class="{{ $isHrActive ? 'mm-active' : '' }}">
                 <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isHrActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHr" title="HR / İşçilər">
@@ -218,30 +221,79 @@
                     </span>
                 </a>
                 <ul class="sub-menu {{ $isHrActive ? 'show' : '' }}" id="menuHr">
+                    {{-- 1. Struktur (tək link) --}}
                     <li>
                         <a href="{{ route('structure.index') }}" class="{{ request()->routeIs('structure.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Struktur
                         </a>
                     </li>
-                    <li>
-                        <a href="{{ route('employees.index') }}" class="{{ request()->routeIs('employees.*') ? 'active' : '' }}">
-                            <span class="sub-bullet"></span> İşçilər Siyahısı
+
+                    {{-- 2. İşçilər (altçoxluq: Siyahı, İşçi Tipləri, İş Vaxtı) --}}
+                    <li class="has-nested {{ $isEmployeesSubActive ? 'mm-active' : '' }}">
+                        <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isEmployeesSubActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHrEmployees">
+                            <span class="sub-bullet"></span>
+                            <span class="menu-text">İşçilər</span>
+                            <span class="menu-arrow">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </span>
                         </a>
+                        <ul class="sub-menu sub-menu-nested {{ $isEmployeesSubActive ? 'show' : '' }}" id="menuHrEmployees">
+                            <li>
+                                <a href="{{ route('employees.index') }}" class="{{ request()->routeIs('employees.*') ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> İşçilər Siyahısı
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('worker-types.index') }}" class="{{ request()->routeIs('worker-types.*') ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> İşçi Tipləri & Bonuslar
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('worker-time-types.index') }}" class="{{ request()->routeIs('worker-time-types.*') ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> İş Vaxtı & Smen Tipləri
+                                </a>
+                            </li>
+                        </ul>
                     </li>
-                    <li>
-                        <a href="{{ route('worker-types.index') }}" class="{{ request()->routeIs('worker-types.*') ? 'active' : '' }}">
-                            <span class="sub-bullet"></span> İşçi Tipləri & Bonuslar
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('worker-time-types.index') }}" class="{{ request()->routeIs('worker-time-types.*') ? 'active' : '' }}">
-                            <span class="sub-bullet"></span> İş Vaxtı & Smen Tipləri
-                        </a>
-                    </li>
+
+                    {{-- 3. Tabel (tək link) --}}
                     <li>
                         <a href="{{ route('tabel.index') }}" class="{{ request()->routeIs('tabel.*') ? 'active' : '' }}">
-                            <span class="sub-bullet"></span> Tabel (Aylıq & Gündəlik)
+                            <span class="sub-bullet"></span> Tabel
                         </a>
+                    </li>
+
+                    {{-- 4. Sənədlər (altçoxluq: İzahatlar, Ərizələr, İcazələr, Məzuniyyətlər) --}}
+                    <li class="has-nested {{ $isDocumentsSubActive ? 'mm-active' : '' }}">
+                        <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isDocumentsSubActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHrDocuments">
+                            <span class="sub-bullet"></span>
+                            <span class="menu-text">Sənədlər</span>
+                            <span class="menu-arrow">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                            </span>
+                        </a>
+                        <ul class="sub-menu sub-menu-nested {{ $isDocumentsSubActive ? 'show' : '' }}" id="menuHrDocuments">
+                            <li>
+                                <a href="{{ route('hr-documents.index', ['type' => 'explanation']) }}" class="{{ $isDocumentsSubActive && $activeDocType === 'explanation' ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> İzahatlar
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('hr-documents.index', ['type' => 'application']) }}" class="{{ $isDocumentsSubActive && $activeDocType === 'application' ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> Ərizələr
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('hr-documents.index', ['type' => 'leave']) }}" class="{{ $isDocumentsSubActive && $activeDocType === 'leave' ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> İcazələr
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('hr-documents.index', ['type' => 'vacation']) }}" class="{{ $isDocumentsSubActive && $activeDocType === 'vacation' ? 'active' : '' }}">
+                                    <span class="sub-bullet"></span> Məzuniyyətlər
+                                </a>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
             </li>

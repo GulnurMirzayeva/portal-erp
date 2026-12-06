@@ -600,6 +600,11 @@
                     @else
                         <span>Fasilələr çıxılmaqla smen daxili iş saatı</span>
                     @endif
+                    @if($extras['hourly_leave_minutes'] > 0)
+                        <span class="emp-pill-xs" style="background:#e0f2fe;color:#0369a1;" data-jump-filter="hourly_leave">
+                            {{ $extras['hourly_leave_formatted'] }} icazəli
+                        </span>
+                    @endif
                     @if($actual['missing_checkout_days'] > 0)
                         <span class="emp-pill-xs" style="background:#fee2e2;color:#b91c1c;" data-jump-filter="missing_checkout">
                             {{ $actual['missing_checkout_days'] }} çıxışsız
@@ -646,11 +651,18 @@
             </div>
 
             <div class="emp-extra-card" data-jump-filter="break">
-                <div class="emp-extra-k">Qısa ayrılmalar (Fasilə)</div>
-                <div class="emp-extra-v" style="color:{{ $extras['break_minutes'] > 0 ? '#7c3aed' : '#0f172a' }};">
+                <div class="emp-extra-k">Fasilə & Saatlıq İcazə</div>
+                <div class="emp-extra-v" style="color:{{ ($extras['break_minutes'] + $extras['hourly_leave_minutes']) > 0 ? '#7c3aed' : '#0f172a' }};">
                     {{ $extras['break_formatted'] }}
                 </div>
-                <div class="emp-extra-c">{{ $extras['break_count'] }} dəfə · iş saatından çıxılıb</div>
+                <div class="emp-extra-c">
+                    {{ $extras['break_count'] }} fasilə
+                    @if($extras['hourly_leave_minutes'] > 0)
+                        · <span style="color:#0369a1;font-weight:700;">{{ $extras['hourly_leave_formatted'] }} icazə ({{ $extras['hourly_leave_count'] }} dəfə)</span>
+                    @else
+                        · iş saatından çıxılıb
+                    @endif
+                </div>
             </div>
         </div>
     </div>
@@ -692,6 +704,15 @@
                         <div>
                             <div class="emp-info-label">Həftəlik Off Günü</div>
                             <div class="emp-info-val">{{ $norm['weekly_off_days'] }} gün / həftə</div>
+                        </div>
+                        <div>
+                            <div class="emp-info-label">Məzuniyyət Balansı ({{ $vacationBalance['year'] }})</div>
+                            <div class="emp-info-val" style="color:#107c41;">
+                                {{ $vacationBalance['remaining'] }} / {{ $vacationBalance['limit'] }} gün qalıb
+                                @if($vacationBalance['used'] > 0)
+                                    <span style="font-size:11.5px;color:#64748b;font-weight:500;">({{ $vacationBalance['used'] }} istifadə edilib)</span>
+                                @endif
+                            </div>
                         </div>
                     </div>
 
@@ -770,6 +791,64 @@
                 </div>
             </div>
 
+            {{-- İşçinin Sənədləri (İzahatlar, Ərizələr, İcazələr, Məzuniyyətlər) --}}
+            <div class="emp-card">
+                <div class="emp-card-head">
+                    <h3 class="emp-card-title"><i class="bi bi-folder2-open"></i> Sənədlər</h3>
+                    <a href="{{ route('hr-documents.index', ['employee_id' => $employee->id]) }}" style="font-size:12px;font-weight:700;color:#107c41;text-decoration:none;">
+                        Hamısına bax <i class="bi bi-chevron-right"></i>
+                    </a>
+                </div>
+                <div class="emp-table-wrap">
+                    @if($recentDocuments->isNotEmpty())
+                        <table class="emp-table">
+                            <thead>
+                                <tr>
+                                    <th>Növ</th>
+                                    <th>Tarix</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($recentDocuments as $doc)
+                                    @php
+                                        $docPill = match ($doc->status) {
+                                            'approved' => 'background:#dcfce7;color:#166534;',
+                                            'rejected' => 'background:#fee2e2;color:#b91c1c;',
+                                            default => 'background:#fef3c7;color:#b45309;',
+                                        };
+                                    @endphp
+                                    <tr>
+                                        <td>
+                                            <div style="font-weight:700;">{{ $doc->sub_type_label }}</div>
+                                            @if($doc->description)
+                                                <div style="font-size:11px;color:#64748b;">{{ \Illuminate\Support\Str::limit($doc->description, 50) }}</div>
+                                            @endif
+                                        </td>
+                                        <td style="white-space:nowrap;">
+                                            {{ $doc->start_date->format('d.m.Y') }}
+                                            @if($doc->end_date && $doc->end_date->ne($doc->start_date))
+                                                – {{ $doc->end_date->format('d.m.Y') }}
+                                            @endif
+                                        </td>
+                                        <td style="white-space:nowrap;">
+                                            <span class="emp-pill-xs" style="{{ $docPill }}">{{ $doc->status_label }}</span>
+                                            @if($doc->file_path)
+                                                <a href="{{ route('hr-documents.file', $doc) }}" target="_blank" style="margin-left:4px;color:#107c41;" title="Fayla bax">
+                                                    <i class="bi bi-paperclip"></i>
+                                                </a>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @else
+                        <div class="emp-empty">Bu işçi üzrə sənəd qeydi yoxdur.</div>
+                    @endif
+                </div>
+            </div>
+
             {{-- Status və Vəzifə Tarixçəsi --}}
             <div class="emp-card">
                 <div class="emp-card-head">
@@ -821,6 +900,7 @@
                     <button type="button" class="emp-filter-btn" data-filter="overtime">Artıq qalma</button>
                     <button type="button" class="emp-filter-btn" data-filter="late">Gecikmə / Tez çıxma</button>
                     <button type="button" class="emp-filter-btn" data-filter="break">Fasilə</button>
+                    <button type="button" class="emp-filter-btn" data-filter="hourly_leave">Saatlıq icazə</button>
                 </div>
 
                 <div class="emp-table-wrap">
@@ -846,6 +926,7 @@
                                         if ($r['overtime_minutes'] > 0) $tags[] = 'overtime';
                                         if ($r['has_late_or_early']) $tags[] = 'late';
                                         if ($r['has_break']) $tags[] = 'break';
+                                        if ($r['has_hourly_leave']) $tags[] = 'hourly_leave';
                                     @endphp
                                     <tr data-row-tags="{{ implode(' ', $tags) }}">
                                         <td style="white-space:nowrap;">
@@ -904,6 +985,12 @@
                                         </td>
                                         <td>
                                             <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
+                                                @if($r['hourly_leave_minutes'] > 0)
+                                                    <span class="emp-pill-xs" style="background:#e0f2fe;color:#0369a1;"
+                                                          title="{{ implode(', ', $r['hourly_leave_reasons']) }}">
+                                                        {{ $fmt($r['hourly_leave_minutes']) }} icazəli
+                                                    </span>
+                                                @endif
                                                 @if($r['break_minutes'] > 0)
                                                     <span class="emp-pill-xs" style="background:#f3e8ff;color:#6b21a8;"
                                                           title="{{ implode(', ', $r['break_reasons']) }}">
@@ -925,7 +1012,7 @@
                                                 @elseif($r['hr_review_status'] === 'unexcused')
                                                     <span class="emp-pill-xs" style="background:#fee2e2;color:#b91c1c;">Üzrsüz</span>
                                                 @endif
-                                                @if($r['break_minutes'] === 0 && $r['late_minutes'] === 0 && $r['early_leave_minutes'] === 0 && !$r['hr_review_status'])
+                                                @if($r['break_minutes'] === 0 && $r['hourly_leave_minutes'] === 0 && $r['late_minutes'] === 0 && $r['early_leave_minutes'] === 0 && !$r['hr_review_status'])
                                                     <span style="color:#94a3b8;">—</span>
                                                 @endif
                                             </div>

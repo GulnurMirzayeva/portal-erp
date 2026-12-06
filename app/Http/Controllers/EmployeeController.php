@@ -78,6 +78,9 @@ class EmployeeController extends Controller
             $request->query('month')
         );
 
+        $vacationBalance = $employee->getVacationBalance();
+        $recentDocuments = $employee->hrDocuments()->limit(10)->get();
+
         $canEdit = auth()->user()?->hasAnyRole(['Admin', 'HR'])
             || auth()->user()?->can('employees.edit');
 
@@ -85,6 +88,8 @@ class EmployeeController extends Controller
             'employee' => $employee,
             'report' => $report,
             'attWorker' => $report['att_worker'],
+            'vacationBalance' => $vacationBalance,
+            'recentDocuments' => $recentDocuments,
             'canEdit' => $canEdit,
         ]);
     }
@@ -134,6 +139,7 @@ class EmployeeController extends Controller
             'weekend_work_end_time' => 'nullable|date_format:H:i',
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
             'weekly_off_days' => 'nullable|integer|min:0|max:6',
+            'annual_vacation_days' => 'nullable|integer|min:0|max:365',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',
@@ -196,6 +202,7 @@ class EmployeeController extends Controller
             'weekend_work_end_time' => 'nullable|date_format:H:i',
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
             'weekly_off_days' => 'nullable|integer|min:0|max:6',
+            'annual_vacation_days' => 'nullable|integer|min:0|max:365',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',

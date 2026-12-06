@@ -52,7 +52,8 @@ class RoleSeeder extends Seeder
               ->orWhere('name', 'like', 'worker-types.%')
               ->orWhere('name', 'like', 'worker-time-types.%')
               ->orWhere('name', 'like', 'tabel.%')
-              ->orWhere('name', 'like', 'structure.%');
+              ->orWhere('name', 'like', 'structure.%')
+              ->orWhere('name', 'like', 'hr-documents.%');
         })->get();
         $hrRole = Role::firstOrCreate(['name' => 'HR', 'guard_name' => 'web']);
         $hrRole->syncPermissions($hrPermissions);

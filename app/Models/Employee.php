@@ -35,6 +35,7 @@ class Employee extends Model
         'weekend_work_end_time',
         'grace_period_minutes',
         'weekly_off_days',
+        'annual_vacation_days',
         'registered_device_uuid',
         'note',
     ];
@@ -46,6 +47,7 @@ class Employee extends Model
             'requires_qr' => 'boolean',
             'grace_period_minutes' => 'integer',
             'weekly_off_days' => 'integer',
+            'annual_vacation_days' => 'integer',
             'hire_date' => 'date',
             'dismissal_date' => 'date',
         ];
@@ -119,6 +121,35 @@ class Employee extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(EmployeeSchedule::class, 'employee_id');
+    }
+
+    public function hrDocuments(): HasMany
+    {
+        return $this->hasMany(HrDocument::class, 'employee_id')->latest('start_date')->latest('id');
+    }
+
+    /**
+     * Cari (və ya seçilmiş) təqvim ili üzrə ödənişli əmək məzuniyyəti balansını qaytarır.
+     * Hər yeni ildə avtomatik sıfırlanır.
+     */
+    public function getVacationBalance(?int $year = null): array
+    {
+        $year = $year ?: (int) Carbon::now()->year;
+        $limit = (int) ($this->annual_vacation_days ?? 21);
+
+        $used = (int) HrDocument::where('employee_id', $this->id)
+            ->where('type', HrDocument::TYPE_VACATION)
+            ->where('sub_type', 'annual_vacation')
+            ->where('status', HrDocument::STATUS_APPROVED)
+            ->whereYear('start_date', $year)
+            ->sum('days_count');
+
+        return [
+            'year' => $year,
+            'limit' => $limit,
+            'used' => $used,
+            'remaining' => max(0, $limit - $used),
+        ];
     }
 
     /**

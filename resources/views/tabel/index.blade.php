@@ -398,9 +398,14 @@
                                                                 <option value="{{ $statusCode }}" selected>{{ $statusCode }}</option>
                                                             @endif
                                                             @foreach($timeTypes as $tt)
-                                                                <option value="{{ $tt->id }}" {{ (string)$selectedTypeId === (string)$tt->id ? 'selected' : '' }}>
-                                                                    {{ $tt->name }}
-                                                                </option>
+                                                                @php
+                                                                    $isDupOff = !$tt->has_time && (str_starts_with(mb_strtolower(trim($tt->name)), 'off') || str_starts_with(mb_strtolower((string)$tt->slug), 'off'));
+                                                                @endphp
+                                                                @if(!$isDupOff || (string)$selectedTypeId === (string)$tt->id)
+                                                                    <option value="{{ $tt->id }}" {{ (string)$selectedTypeId === (string)$tt->id ? 'selected' : '' }}>
+                                                                        {{ $tt->name }}
+                                                                    </option>
+                                                                @endif
                                                             @endforeach
                                                         </select>
                                                         <button type="button" class="cell-save-btn" data-save-btn style="display:none;" onclick="saveTabelCell(this)" title="Yadda saxla">✓</button>
@@ -411,6 +416,16 @@
                                                     </span>
                                                 @endif
                                                 <span class="edited-sign" data-edited-sign style="{{ $isEdited ? '' : 'display:none;' }}" title="{{ $editedTooltip }}">edited</span>
+                                                @php
+                                                    $cellHourlyLeaves = $monthlyData['hourlyLeaves']->get($emp->id . '_' . $day['date'], collect());
+                                                    $cellHourlyHours = (float) $cellHourlyLeaves->sum('hours_count');
+                                                @endphp
+                                                @if($cellHourlyHours > 0)
+                                                    <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#0369a1;"
+                                                          title="{{ $cellHourlyLeaves->pluck('description')->filter()->implode(', ') ?: 'Təsdiqlənmiş saatlıq icazə' }}">
+                                                        {{ rtrim(rtrim(number_format($cellHourlyHours, 1, '.', ''), '0'), '.') }}s icazə
+                                                    </span>
+                                                @endif
                                             </div>
                                         </td>
                                     @endforeach
@@ -503,9 +518,14 @@
                                                         <option value="{{ $statusCode }}" selected>{{ $statusCode }}</option>
                                                     @endif
                                                     @foreach($timeTypes as $tt)
-                                                        <option value="{{ $tt->id }}" {{ (string)$selectedTypeId === (string)$tt->id ? 'selected' : '' }}>
-                                                            {{ $tt->name }}
-                                                        </option>
+                                                        @php
+                                                            $isDupOff = !$tt->has_time && (str_starts_with(mb_strtolower(trim($tt->name)), 'off') || str_starts_with(mb_strtolower((string)$tt->slug), 'off'));
+                                                        @endphp
+                                                        @if(!$isDupOff || (string)$selectedTypeId === (string)$tt->id)
+                                                            <option value="{{ $tt->id }}" {{ (string)$selectedTypeId === (string)$tt->id ? 'selected' : '' }}>
+                                                                {{ $tt->name }}
+                                                            </option>
+                                                        @endif
                                                     @endforeach
                                                 </select>
                                                 <button type="button" class="cell-save-btn" data-save-btn style="display:none;" onclick="saveTabelCell(this)" title="Yadda saxla">Yadda saxla</button>
@@ -565,6 +585,18 @@
                                     @endif
                                 </td>
                                 <td>
+                                    @if(!empty($row['hourly_leaves']) && $row['hourly_leaves']->isNotEmpty())
+                                        @foreach($row['hourly_leaves'] as $hl)
+                                            <div style="margin-bottom: 6px; padding: 6px 8px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd;">
+                                                <div style="font-size: 11.5px; font-weight: 700; color: #0369a1;">
+                                                    Saatlıq icazə: {{ rtrim(rtrim(number_format((float)$hl->hours_count, 1, '.', ''), '0'), '.') }} saat (Təsdiqləndi)
+                                                </div>
+                                                @if($hl->description)
+                                                    <div style="font-size: 12px; color: #334155; margin-top: 2px;">{{ $hl->description }}</div>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    @endif
                                     @forelse($row['review_logs'] as $rl)
                                         <div style="margin-bottom: 6px; padding: 6px 8px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0;" data-review-box="{{ $rl->id }}">
                                             <div style="font-size: 11.5px; font-weight: 700; color: #334155;">

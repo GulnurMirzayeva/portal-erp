@@ -6,6 +6,7 @@ use App\Models\AttendanceLog;
 use App\Models\AttendanceWorker;
 use App\Models\Employee;
 use App\Models\EmployeeSchedule;
+use App\Models\HrDocument;
 use Carbon\Carbon;
 
 class EmployeeWorkHoursService
@@ -82,9 +83,20 @@ class EmployeeWorkHoursService
             $logsByDate = $this->groupLogsByLogicalDate($rawLogs, $monthStart->toDateString(), $monthEnd->toDateString());
         }
 
-        // Bütün aktiv tarixləri birləşdir (smen və ya QR qeydi olan günlər)
+        // Seçilmiş ay üzrə təsdiqlənmiş saatlıq icazələr (Variant A: real işlənən ayrı, icazə ayrı görünür)
+        $hourlyLeavesByDate = HrDocument::where('employee_id', $employee->id)
+            ->where('type', HrDocument::TYPE_LEAVE)
+            ->where('sub_type', 'hourly_leave')
+            ->where('status', HrDocument::STATUS_APPROVED)
+            ->whereDate('start_date', '>=', $monthStart->toDateString())
+            ->whereDate('start_date', '<=', $monthEnd->toDateString())
+            ->get()
+            ->groupBy(fn (HrDocument $d) => $d->start_date->toDateString());
+
+        // Bütün aktiv tarixləri birləşdir (smen, QR və ya saatlıq icazə qeydi olan günlər)
         $allDates = $schedules->keys()
             ->merge($logsByDate->keys())
+            ->merge($hourlyLeavesByDate->keys())
             ->unique()
             ->sortDesc()
             ->values();
@@ -112,6 +124,9 @@ class EmployeeWorkHoursService
 
         $breakMinutesTotal = 0;
         $breakCount = 0;
+
+        $hourlyLeaveMinutesTotal = 0;
+        $hourlyLeaveCount = 0;
 
         $dailyRows = [];
 
@@ -186,6 +201,15 @@ class EmployeeWorkHoursService
             if ($dayBreakMinutes > 0 || $breakOutLogs->isNotEmpty()) {
                 $breakMinutesTotal += $dayBreakMinutes;
                 $breakCount += max($breakInLogs->count(), $breakOutLogs->count());
+            }
+
+            // Təsdiqlənmiş saatlıq icazələr (real iş saatına toxunmadan ayrıca qeyd edilir)
+            $dayHourlyLeaves = $hourlyLeavesByDate->get($dateStr, collect());
+            $dayHourlyLeaveMinutes = (int) round($dayHourlyLeaves->sum(fn (HrDocument $d) => ((float) ($d->hours_count ?? 0)) * 60));
+            $dayHourlyLeaveReasons = $dayHourlyLeaves->pluck('description')->filter()->values()->all();
+            if ($dayHourlyLeaves->isNotEmpty()) {
+                $hourlyLeaveMinutesTotal += $dayHourlyLeaveMinutes;
+                $hourlyLeaveCount += $dayHourlyLeaves->count();
             }
 
             // Gecikmə / Tez çıxma / Tez gəlmə / Artıq qalma / Smen daxili faktiki saat
@@ -280,6 +304,8 @@ class EmployeeWorkHoursService
                 'overtime_minutes' => $dayOvertime,
                 'break_minutes' => $dayBreakMinutes,
                 'break_reasons' => $dayBreakReasons,
+                'hourly_leave_minutes' => $dayHourlyLeaveMinutes,
+                'hourly_leave_reasons' => $dayHourlyLeaveReasons,
                 'late_minutes' => $dayLate,
                 'early_leave_minutes' => $dayEarlyLeave,
                 'hr_review_status' => $hrReviewStatus,
@@ -287,6 +313,7 @@ class EmployeeWorkHoursService
                 'has_shift_plan' => $planMinutesForDay > 0,
                 'has_late_or_early' => $dayLate > 0 || $dayEarlyLeave > 0,
                 'has_break' => $dayBreakMinutes > 0 || !empty($dayBreakReasons),
+                'has_hourly_leave' => $dayHourlyLeaveMinutes > 0 || $dayHourlyLeaves->isNotEmpty(),
             ];
         }
 
@@ -340,6 +367,9 @@ class EmployeeWorkHoursService
                 'break_minutes' => $breakMinutesTotal,
                 'break_formatted' => self::formatMinutes($breakMinutesTotal),
                 'break_count' => $breakCount,
+                'hourly_leave_minutes' => $hourlyLeaveMinutesTotal,
+                'hourly_leave_formatted' => self::formatMinutes($hourlyLeaveMinutesTotal),
+                'hourly_leave_count' => $hourlyLeaveCount,
             ],
             'daily_rows' => $dailyRows,
         ];

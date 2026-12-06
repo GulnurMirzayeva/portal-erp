@@ -68,6 +68,11 @@ class PermissionSeeder extends Seeder
             // Şirkət Strukturu (Org Chart)
             'structure.view',
 
+            // HR Sənədlər (İzahatlar, Ərizələr, İcazələr, Məzuniyyətlər)
+            'hr-documents.view',
+            'hr-documents.create',
+            'hr-documents.edit',
+
             // Davamiyyət (QR)
             'attendance.view',
             'attendance.export',
