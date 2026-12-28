@@ -55,9 +55,10 @@ class CrmTrafficController extends Controller
         $gaDailyData = $apiTraffic['daily_data'] ?? [];
 
         // 3. Əgər canlı datalar gəlibsə, ERP verilənlər bazasında avtomatik saxlayırıq/yeniləyirik
+        // Qeyd: Canlı API 0 qaytardıqda tarixi (manual/SQL ilə daxil edilmiş) datanı sıfırlamırıq.
         for ($d = 1; $d <= $daysInMonth; $d++) {
-            $regUserCount = isset($regDailyData[$d]) ? (int)$regDailyData[$d] : null;
-            $gaVisitCount = isset($gaDailyData[$d]['visits']) ? (int)$gaDailyData[$d]['visits'] : null;
+            $regUserCount = (isset($regDailyData[$d]) && (int)$regDailyData[$d] > 0) ? (int)$regDailyData[$d] : null;
+            $gaVisitCount = (isset($gaDailyData[$d]['visits']) && (int)$gaDailyData[$d]['visits'] > 0) ? (int)$gaDailyData[$d]['visits'] : null;
 
             if ($regUserCount !== null || $gaVisitCount !== null) {
                 $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
@@ -98,8 +99,12 @@ class CrmTrafficController extends Controller
             $instNet = $rec ? (int)$rec->instagram_followers_net : ($instNew - $instLost);
             $calls = $rec ? (int)$rec->calls : 0;
             $tiktok = $rec ? (int)$rec->tiktok_followers_net : 0;
-            $webUsers = isset($regDailyData[$d]) ? (int)$regDailyData[$d] : ($rec ? (int)$rec->website_users : 0);
-            $webVisits = isset($gaDailyData[$d]['visits']) ? (int)$gaDailyData[$d]['visits'] : ($rec ? (int)$rec->website_visits : 0);
+            $webUsers = (isset($regDailyData[$d]) && (int)$regDailyData[$d] > 0)
+                ? (int)$regDailyData[$d]
+                : ($rec ? (int)$rec->website_users : 0);
+            $webVisits = (isset($gaDailyData[$d]['visits']) && (int)$gaDailyData[$d]['visits'] > 0)
+                ? (int)$gaDailyData[$d]['visits']
+                : ($rec ? (int)$rec->website_visits : 0);
 
             $dailyRows[$d] = [
                 'day' => $d,

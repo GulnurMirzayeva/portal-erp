@@ -70,8 +70,8 @@ class SyncWebsiteTrafficCommand extends Command
 
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $d);
-                $users = isset($regDaily[$d]) ? (int)$regDaily[$d] : null;
-                $visits = isset($gaDaily[$d]['visits']) ? (int)$gaDaily[$d]['visits'] : null;
+                $users = (isset($regDaily[$d]) && (int)$regDaily[$d] > 0) ? (int)$regDaily[$d] : null;
+                $visits = (isset($gaDaily[$d]['visits']) && (int)$gaDaily[$d]['visits'] > 0) ? (int)$gaDaily[$d]['visits'] : null;
 
                 if ($users !== null || $visits !== null) {
                     $rec = CrmTrafficStatistic::firstOrNew(['date' => $dateStr]);
