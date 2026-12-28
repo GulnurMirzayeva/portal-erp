@@ -11,8 +11,15 @@
             </button>
         </div>
 
-        {{-- Right side: User dropdown with only Logout ("Çıxış") --}}
-        <div class="navbar-right d-flex align-items-center">
+        {{-- Right side: AZ / RU language switcher + User dropdown --}}
+        <div class="navbar-right d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Language switcher">
+                <a href="{{ route('locale.switch', 'az') }}"
+                   class="btn {{ app()->getLocale() === 'az' ? 'btn-primary' : 'btn-outline-secondary' }}">AZ</a>
+                <a href="{{ route('locale.switch', 'ru') }}"
+                   class="btn {{ app()->getLocale() === 'ru' ? 'btn-primary' : 'btn-outline-secondary' }}">RU</a>
+            </div>
+
             <div class="dropdown d-inline-block">
                 <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown" data-dropdown="userProfileDropdown">
                     <div class="header-profile-user-wrapper">

@@ -46,6 +46,20 @@
             {{-- Category: Apps & ERP Modules --}}
             <li class="menu-title">ERP MODULLARI</li>
 
+            {{-- Filiallar (TT §2.1–2.2) --}}
+            @can('branches.view')
+            <li class="{{ request()->routeIs('branches.*') ? 'mm-active' : '' }}">
+                <a href="{{ route('branches.index') }}" class="waves-effect {{ request()->routeIs('branches.*') ? 'active' : '' }}" title="Filiallar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="menu-icon">
+                        <path d="M3 21h18"></path>
+                        <path d="M5 21V7l8-4v18"></path>
+                        <path d="M19 21V11l-6-4"></path>
+                    </svg>
+                    <span class="menu-text">Filiallar</span>
+                </a>
+            </li>
+            @endcan
+
             {{-- Mühasibatlıq --}}
             @canany(['accounting.view', 'expenses.view', 'expense-classifications.view'])
             @php

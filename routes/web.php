@@ -43,6 +43,7 @@ Route::post('/logout', [LoginController::class, 'logout'])
 use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceScanController;
+use App\Http\Controllers\BranchPortalController;
 use App\Http\Controllers\CrmController;
 use App\Http\Controllers\CrmInquiryController;
 use App\Http\Controllers\CrmTrafficController;
@@ -68,6 +69,20 @@ Route::prefix('attendance')->name('attendance.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // TT §2.1–2.2 — Filiallar (Əsas Ekran Kartları və 6 Tablı Filial Səhifəsi)
+    Route::prefix('branches')->name('branches.')->middleware('permission:branches.view')->group(function () {
+        Route::get('/', [BranchPortalController::class, 'index'])->name('index');
+        Route::post('/sync', [BranchPortalController::class, 'syncFromPortal'])
+            ->middleware('role_or_permission:Admin|Owner|branches.manage')
+            ->name('sync');
+        Route::get('/{branch}', [BranchPortalController::class, 'show'])
+            ->middleware('branch.access:branch')
+            ->name('show');
+        Route::put('/{branch}/passport', [BranchPortalController::class, 'updatePassport'])
+            ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|Director|branches.manage'])
+            ->name('passport.update');
+    });
+
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->middleware('permission:dashboard.view')
         ->name('dashboard');
