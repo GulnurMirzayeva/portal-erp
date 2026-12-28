@@ -14,6 +14,7 @@ class SetLocale
     public function handle(Request $request, Closure $next): Response
     {
         $locale = $request->session()->get('locale')
+            ?? $request->user()?->preferred_locale
             ?? $request->cookie('erp_locale')
             ?? config('app.locale', 'az');
 

@@ -2,12 +2,27 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class AttendanceBranch extends Model
 {
+    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    {
+        $branchIds = $user->accessibleBranchIds();
+
+        if ($branchIds === null) {
+            return $query;
+        }
+
+        if (empty($branchIds)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereIn('attendance_branches.id', $branchIds);
+    }
     protected $fillable = [
         'portal_branch_id',
         'name',

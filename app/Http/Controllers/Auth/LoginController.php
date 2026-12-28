@@ -23,9 +23,20 @@ class LoginController extends Controller
         $remember = $request->boolean('remember');
 
         if (Auth::attempt($credentials, $remember)) {
+            $user = Auth::user();
+
+            if (!$user->isLoginAllowed()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Hesabınız deaktiv edilib və ya işdən çıxmısınız.',
+                ])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
 
-            $user = Auth::user();
             if (!$user->can('dashboard.view') && $user->can('attendance.view')) {
                 return redirect()->route('attendance.index');
             }

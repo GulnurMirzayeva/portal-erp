@@ -11,6 +11,10 @@ Route::get('/locale/{locale}', function (string $locale) {
 
     session(['locale' => $locale]);
 
+    if (auth()->check()) {
+        auth()->user()->forceFill(['preferred_locale' => $locale])->save();
+    }
+
     return back()->withCookie(cookie('erp_locale', $locale, 60 * 24 * 365));
 })->where('locale', 'az|ru')->name('locale.switch');
 

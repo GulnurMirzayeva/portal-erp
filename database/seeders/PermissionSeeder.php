@@ -65,7 +65,7 @@ class PermissionSeeder extends Seeder
             'tabel.view',
             'tabel.edit',
 
-            // Şirkət Strukturu (Org Chart)
+            // Şirkət Strukturu (Org Chart & Canlı Növbə Strukturu)
             'structure.view',
 
             // HR Sənədlər (İzahatlar, Ərizələr, İcazələr, Məzuniyyətlər)
@@ -79,6 +79,52 @@ class PermissionSeeder extends Seeder
             'attendance.sync',
             'attendance.manage-branches',
             'attendance.manage-workers',
+            'attendance.manual-entry',
+
+            // --- TT §1–§6 ERP Modulu İcazələri ---
+            // Filiallar
+            'branches.view',
+            'branches.manage',
+
+            // Oyunlar və Texniki Hissə
+            'games.view',
+            'games.manage',
+            'games.maintenance',
+
+            // Ştat Cədvəli (yalnız Sahibkar və Direktor)
+            'staffing.manage',
+
+            // Qrafik
+            'schedule.view',
+            'schedule.edit',
+
+            // İzahatların yoxlanması
+            'explanations.review',
+
+            // Məzuniyyət və İşdən Çıxma qərarları
+            'vacations.request',
+            'vacations.decide',
+            'offboarding.request',
+            'offboarding.decide',
+
+            // Əməkhaqqı, Tariflər, Bonuslar, Avanslar
+            'tariffs.manage',
+            'payroll.view',
+            'payroll.view_own',
+            'payroll.approve',
+            'payroll.pay',
+            'payroll.export',
+            'bonuses.propose',
+            'bonuses.approve',
+            'advances.manage',
+
+            // Şəxsi kabinet və QR skan
+            'qr.scan',
+            'cabinet.view',
+
+            // Audit Jurnalı & Tənzimləmələr
+            'audit.view',
+            'settings.manage',
         ];
 
         foreach ($permissions as $permission) {
