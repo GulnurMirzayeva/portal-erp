@@ -12,12 +12,12 @@
         </div>
 
         {{-- Right side: AZ / RU language switcher + User dropdown --}}
-        <div class="navbar-right d-flex align-items-center gap-2">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Language switcher">
+        <div class="navbar-right d-flex align-items-center" style="gap: 12px;">
+            <div style="display: inline-flex; align-items: center; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; padding: 3px; gap: 2px;">
                 <a href="{{ route('locale.switch', 'az') }}"
-                   class="btn {{ app()->getLocale() === 'az' ? 'btn-primary' : 'btn-outline-secondary' }}">AZ</a>
+                   style="padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.15s; {{ app()->getLocale() === 'az' ? 'background: #107c41; color: #ffffff; box-shadow: 0 2px 5px rgba(16,124,65,0.22);' : 'color: #475569;' }}">AZ</a>
                 <a href="{{ route('locale.switch', 'ru') }}"
-                   class="btn {{ app()->getLocale() === 'ru' ? 'btn-primary' : 'btn-outline-secondary' }}">RU</a>
+                   style="padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.15s; {{ app()->getLocale() === 'ru' ? 'background: #107c41; color: #ffffff; box-shadow: 0 2px 5px rgba(16,124,65,0.22);' : 'color: #475569;' }}">RU</a>
             </div>
 
             <div class="dropdown d-inline-block">
