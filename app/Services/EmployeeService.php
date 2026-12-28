@@ -88,17 +88,27 @@ class EmployeeService
             $fullName = trim($data['full_name'] ?? '');
             $parsedNames = $this->parseFirstAndLastName($fullName, $data['first_name'] ?? null, $data['last_name'] ?? null);
 
+            $status = in_array($data['status'] ?? '', Employee::ALL_STATUSES, true)
+                ? $data['status']
+                : ($isIntern ? Employee::STATUS_INTERN : Employee::STATUS_ACTIVE);
+
+            if ($status === Employee::STATUS_INTERN) {
+                $isIntern = true;
+            }
+
             $employee = Employee::create([
                 'portal_worker_id' => $data['portal_worker_id'] ?? null,
                 'first_name' => $parsedNames['first_name'],
                 'last_name' => $parsedNames['last_name'],
+                'father_name' => !empty($data['father_name']) ? trim($data['father_name']) : null,
+                'photo_path' => $data['photo_path'] ?? null,
                 'full_name' => $parsedNames['full_name'],
                 'tabel_display_name' => !empty($data['tabel_display_name']) ? trim($data['tabel_display_name']) : $parsedNames['last_name'],
                 'phone' => !empty($data['phone']) ? trim($data['phone']) : null,
                 'pin_code' => !empty($data['pin_code']) ? trim($data['pin_code']) : '1234',
                 'gender' => in_array($data['gender'] ?? '', ['male', 'female'], true) ? $data['gender'] : 'male',
                 'is_intern' => $isIntern,
-                'status' => in_array($data['status'] ?? '', ['active', 'inactive', 'dismissed'], true) ? $data['status'] : 'active',
+                'status' => $status,
                 'hire_date' => !empty($data['hire_date']) ? Carbon::parse($data['hire_date']) : Carbon::today(),
                 'dismissal_date' => !empty($data['dismissal_date']) ? Carbon::parse($data['dismissal_date']) : null,
                 'requires_qr' => isset($data['requires_qr']) ? (bool) $data['requires_qr'] : true,
@@ -109,6 +119,7 @@ class EmployeeService
                 'grace_period_minutes' => isset($data['grace_period_minutes']) && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null,
                 'weekly_off_days' => isset($data['weekly_off_days']) && $data['weekly_off_days'] !== '' ? max(0, min(6, (int) $data['weekly_off_days'])) : 1,
                 'annual_vacation_days' => isset($data['annual_vacation_days']) && $data['annual_vacation_days'] !== '' ? max(0, min(365, (int) $data['annual_vacation_days'])) : 21,
+                'personal_tariff' => isset($data['personal_tariff']) && $data['personal_tariff'] !== '' ? (float) $data['personal_tariff'] : null,
                 'registered_device_uuid' => $data['registered_device_uuid'] ?? null,
                 'note' => $data['note'] ?? null,
             ]);
@@ -181,16 +192,28 @@ class EmployeeService
                 'primary_branch' => $employee->primaryBranch()?->name,
             ];
 
+            $newStatus = in_array($data['status'] ?? '', Employee::ALL_STATUSES, true)
+                ? $data['status']
+                : $employee->status;
+
+            if ($newStatus === Employee::STATUS_INTERN) {
+                $newIsIntern = true;
+            } elseif (!$newIsIntern && $newStatus === Employee::STATUS_INTERN) {
+                $newStatus = Employee::STATUS_ACTIVE;
+            }
+
             $employee->update([
                 'first_name' => $parsedNames['first_name'],
                 'last_name' => $parsedNames['last_name'],
+                'father_name' => array_key_exists('father_name', $data) ? (!empty($data['father_name']) ? trim($data['father_name']) : null) : $employee->father_name,
+                'photo_path' => array_key_exists('photo_path', $data) ? $data['photo_path'] : $employee->photo_path,
                 'full_name' => $parsedNames['full_name'],
                 'tabel_display_name' => !empty($data['tabel_display_name']) ? trim($data['tabel_display_name']) : $parsedNames['last_name'],
                 'phone' => !empty($data['phone']) ? trim($data['phone']) : null,
                 'pin_code' => !empty($data['pin_code']) ? trim($data['pin_code']) : $employee->pin_code,
                 'gender' => in_array($data['gender'] ?? '', ['male', 'female'], true) ? $data['gender'] : $employee->gender,
                 'is_intern' => $newIsIntern,
-                'status' => in_array($data['status'] ?? '', ['active', 'inactive', 'dismissed'], true) ? $data['status'] : $employee->status,
+                'status' => $newStatus,
                 'hire_date' => !empty($data['hire_date']) ? Carbon::parse($data['hire_date']) : $employee->hire_date,
                 'dismissal_date' => !empty($data['dismissal_date']) ? Carbon::parse($data['dismissal_date']) : null,
                 'requires_qr' => isset($data['requires_qr']) ? (bool) $data['requires_qr'] : $employee->requires_qr,
@@ -201,6 +224,7 @@ class EmployeeService
                 'grace_period_minutes' => array_key_exists('grace_period_minutes', $data) ? ($data['grace_period_minutes'] !== null && $data['grace_period_minutes'] !== '' ? (int) $data['grace_period_minutes'] : null) : $employee->grace_period_minutes,
                 'weekly_off_days' => array_key_exists('weekly_off_days', $data) ? ($data['weekly_off_days'] !== null && $data['weekly_off_days'] !== '' ? max(0, min(6, (int) $data['weekly_off_days'])) : 1) : ($employee->weekly_off_days ?? 1),
                 'annual_vacation_days' => array_key_exists('annual_vacation_days', $data) ? ($data['annual_vacation_days'] !== null && $data['annual_vacation_days'] !== '' ? max(0, min(365, (int) $data['annual_vacation_days'])) : 21) : ($employee->annual_vacation_days ?? 21),
+                'personal_tariff' => array_key_exists('personal_tariff', $data) ? ($data['personal_tariff'] !== null && $data['personal_tariff'] !== '' ? (float) $data['personal_tariff'] : null) : $employee->personal_tariff,
                 'registered_device_uuid' => array_key_exists('registered_device_uuid', $data) ? $data['registered_device_uuid'] : $employee->registered_device_uuid,
                 'note' => $data['note'] ?? $employee->note,
             ]);

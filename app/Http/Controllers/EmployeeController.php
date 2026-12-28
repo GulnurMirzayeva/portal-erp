@@ -124,12 +124,14 @@ class EmployeeController extends Controller
             'full_name' => 'required|string|max:255',
             'first_name' => 'nullable|string|max:100',
             'last_name' => 'nullable|string|max:100',
+            'father_name' => 'nullable|string|max:100',
+            'photo' => 'nullable|image|max:5120',
             'tabel_display_name' => 'nullable|string|max:100',
             'phone' => 'nullable|string|max:30',
             'pin_code' => 'nullable|string|max:10',
             'gender' => 'required|in:male,female',
             'is_intern' => 'nullable|boolean',
-            'status' => 'required|in:active,inactive,dismissed',
+            'status' => 'required|in:' . implode(',', Employee::ALL_STATUSES),
             'hire_date' => 'nullable|date',
             'dismissal_date' => 'nullable|date|after_or_equal:hire_date',
             'requires_qr' => 'nullable|boolean',
@@ -140,6 +142,7 @@ class EmployeeController extends Controller
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
             'weekly_off_days' => 'nullable|integer|min:0|max:6',
             'annual_vacation_days' => 'nullable|integer|min:0|max:365',
+            'personal_tariff' => 'nullable|numeric|min:0|max:999999.99',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',
@@ -154,6 +157,10 @@ class EmployeeController extends Controller
 
         $validated['is_intern'] = $request->boolean('is_intern');
         $validated['requires_qr'] = $request->boolean('requires_qr', true);
+
+        if ($request->hasFile('photo')) {
+            $validated['photo_path'] = $request->file('photo')->store('employees/photos', 'public');
+        }
 
         try {
             $employee = $this->employeeService->create($validated, auth()->id());
@@ -187,12 +194,14 @@ class EmployeeController extends Controller
             'full_name' => 'required|string|max:255',
             'first_name' => 'nullable|string|max:100',
             'last_name' => 'nullable|string|max:100',
+            'father_name' => 'nullable|string|max:100',
+            'photo' => 'nullable|image|max:5120',
             'tabel_display_name' => 'nullable|string|max:100',
             'phone' => 'nullable|string|max:30',
             'pin_code' => 'nullable|string|max:10',
             'gender' => 'required|in:male,female',
             'is_intern' => 'nullable|boolean',
-            'status' => 'required|in:active,inactive,dismissed',
+            'status' => 'required|in:' . implode(',', Employee::ALL_STATUSES),
             'hire_date' => 'nullable|date',
             'dismissal_date' => 'nullable|date|after_or_equal:hire_date',
             'requires_qr' => 'nullable|boolean',
@@ -203,6 +212,7 @@ class EmployeeController extends Controller
             'grace_period_minutes' => 'nullable|integer|min:0|max:240',
             'weekly_off_days' => 'nullable|integer|min:0|max:6',
             'annual_vacation_days' => 'nullable|integer|min:0|max:365',
+            'personal_tariff' => 'nullable|numeric|min:0|max:999999.99',
             'registered_device_uuid' => 'nullable|string|max:150',
             'note' => 'nullable|string|max:1000',
             'worker_type_ids' => 'nullable|array',
@@ -219,6 +229,10 @@ class EmployeeController extends Controller
 
         $validated['is_intern'] = $request->boolean('is_intern');
         $validated['requires_qr'] = $request->boolean('requires_qr', true);
+
+        if ($request->hasFile('photo')) {
+            $validated['photo_path'] = $request->file('photo')->store('employees/photos', 'public');
+        }
 
         try {
             $this->employeeService->update($employee, $validated, auth()->id());

@@ -8,16 +8,43 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Employee extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const STATUS_INTERN = 'intern';
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_ON_VACATION = 'on_vacation';
+    public const STATUS_SICK_LEAVE = 'sick_leave';
+    public const STATUS_OFFBOARDING = 'offboarding';
+    public const STATUS_DISMISSED = 'dismissed';
+    public const STATUS_INACTIVE = 'inactive';
+
+    public const ALL_STATUSES = [
+        self::STATUS_INTERN,
+        self::STATUS_ACTIVE,
+        self::STATUS_ON_VACATION,
+        self::STATUS_SICK_LEAVE,
+        self::STATUS_OFFBOARDING,
+        self::STATUS_DISMISSED,
+        self::STATUS_INACTIVE,
+    ];
+
+    public const QR_ALLOWED_STATUSES = [
+        self::STATUS_INTERN,
+        self::STATUS_ACTIVE,
+        self::STATUS_OFFBOARDING,
+    ];
+
     protected $fillable = [
         'portal_worker_id',
         'first_name',
         'last_name',
+        'father_name',
+        'photo_path',
         'full_name',
         'tabel_display_name',
         'phone',
@@ -36,6 +63,7 @@ class Employee extends Model
         'grace_period_minutes',
         'weekly_off_days',
         'annual_vacation_days',
+        'personal_tariff',
         'registered_device_uuid',
         'note',
     ];
@@ -48,9 +76,44 @@ class Employee extends Model
             'grace_period_minutes' => 'integer',
             'weekly_off_days' => 'integer',
             'annual_vacation_days' => 'integer',
+            'personal_tariff' => 'decimal:2',
             'hire_date' => 'date',
             'dismissal_date' => 'date',
         ];
+    }
+
+    public function user(): HasOne
+    {
+        return $this->hasOne(User::class, 'employee_id');
+    }
+
+    /**
+     * Stajçı ştatda yer tutmur (TT §1), amma QR ilə qeyd olunur.
+     */
+    public function occupiesStaffSlot(): bool
+    {
+        return !$this->is_intern && $this->status !== self::STATUS_INTERN;
+    }
+
+    /**
+     * Əməkdaş cari statusuna görə QR giriş edə bilərmi? (TT §3.6)
+     */
+    public function canCheckInByQr(): bool
+    {
+        return in_array($this->status, self::QR_ALLOWED_STATUSES, true);
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        if (empty($this->photo_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->photo_path, 'http://') || str_starts_with($this->photo_path, 'https://')) {
+            return $this->photo_path;
+        }
+
+        return asset('storage/' . ltrim($this->photo_path, '/'));
     }
 
     /**
@@ -260,16 +323,14 @@ class Employee extends Model
     }
 
     /**
-     * Status adı (Azərbaycan dilində)
+     * Status adı (cari dilə uyğun: AZ / RU)
      */
     public function getStatusLabelAttribute(): string
     {
-        return match ($this->status) {
-            'active' => 'Aktiv',
-            'inactive' => 'Deaktiv',
-            'dismissed' => 'İşdən çıxıb',
-            default => $this->status,
-        };
+        $key = 'erp.employee_statuses.' . $this->status;
+        $translated = __($key);
+
+        return $translated !== $key ? $translated : (string) $this->status;
     }
 
     /**
