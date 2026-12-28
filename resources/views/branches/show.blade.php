@@ -183,8 +183,7 @@
     <div class="card border-0 shadow-sm">
         <div class="card-body">
             @if($activeTab === 'games')
-                <h5 class="mb-2">{{ __('erp.branch_tabs.games') }}</h5>
-                <p class="text-muted mb-0">Bu bölmə Addım 1.6-da `portal.land` oyun kataloqu, `+N` əlavə aktyorlar və nasazlıq/təmir jurnalı ilə doldurulacaq.</p>
+                @include('branches.partials.tab_games')
             @elseif($activeTab === 'structure')
                 <h5 class="mb-2">{{ __('erp.branch_tabs.structure') }}</h5>
                 <p class="text-muted mb-0">Bu bölmə Addım 1.8-də oyun sayına görə avtomatik qurulan canlı 1-ci və 2-ci növbə sxemi ilə doldurulacaq.</p>

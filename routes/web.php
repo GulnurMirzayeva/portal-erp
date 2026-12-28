@@ -43,6 +43,7 @@ Route::post('/logout', [LoginController::class, 'logout'])
 use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceScanController;
+use App\Http\Controllers\BranchGameController;
 use App\Http\Controllers\BranchPortalController;
 use App\Http\Controllers\CrmController;
 use App\Http\Controllers\CrmInquiryController;
@@ -81,6 +82,17 @@ Route::middleware('auth')->group(function () {
         Route::put('/{branch}/passport', [BranchPortalController::class, 'updatePassport'])
             ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|Director|branches.manage'])
             ->name('passport.update');
+
+        // TT §2.3 — Oyunlar ERP Profili və Nasazlıq/Təmir Jurnalı
+        Route::put('/{branch}/games/{portalGameId}/profile', [BranchGameController::class, 'upsertProfile'])
+            ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|Director|BranchAdmin|games.manage'])
+            ->name('games.profile.upsert');
+        Route::post('/{branch}/games/{portalGameId}/maintenance', [BranchGameController::class, 'storeMaintenanceLog'])
+            ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|BranchAdmin|Technician|games.maintenance'])
+            ->name('games.maintenance.store');
+        Route::patch('/{branch}/maintenance/{log}/resolve', [BranchGameController::class, 'resolveMaintenanceLog'])
+            ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|BranchAdmin|Technician|games.maintenance'])
+            ->name('games.maintenance.resolve');
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceBranch;
 use App\Models\AttendanceLog;
 use App\Models\Employee;
+use App\Models\GameErpProfile;
 use App\Models\User;
 use App\Services\PortalWebsiteService;
 use Carbon\Carbon;
@@ -117,11 +118,51 @@ class BranchPortalController extends Controller
             ? Employee::where('status', Employee::STATUS_ACTIVE)->orderBy('full_name')->get(['id', 'full_name'])
             : collect();
 
+        $gamesList = collect();
+        if ($activeTab === 'games') {
+            $catalogGames = $branch->portal_branch_id
+                ? $this->portalService->getCatalogGames((int) $branch->portal_branch_id)
+                : [];
+
+            $profiles = GameErpProfile::with(['maintenanceLogs.reportedBy', 'maintenanceLogs.resolvedBy'])
+                ->where('attendance_branch_id', $branch->id)
+                ->get()
+                ->keyBy('portal_game_id');
+
+            $seenIds = [];
+            foreach ($catalogGames as $cg) {
+                $gid = (int) ($cg['id'] ?? 0);
+                if (!$gid) {
+                    continue;
+                }
+                $seenIds[] = $gid;
+                $gamesList->push([
+                    'portal_game_id' => $gid,
+                    'catalog' => $cg,
+                    'profile' => $profiles->get($gid),
+                ]);
+            }
+
+            // Kataloq offline olarsa belə mövcud ERP profilləri görünsün
+            foreach ($profiles as $gid => $profile) {
+                if (!in_array((int) $gid, $seenIds, true)) {
+                    $gamesList->push([
+                        'portal_game_id' => (int) $gid,
+                        'catalog' => ['id' => (int) $gid, 'name' => 'Oyun #' . $gid],
+                        'profile' => $profile,
+                    ]);
+                }
+            }
+        }
+
         return view('branches.show', [
             'branch' => $branch,
             'visibleTabs' => $visibleTabs,
             'activeTab' => $activeTab,
             'canManagePassport' => $canManagePassport,
+            'canManageGames' => $user->can('games.manage') || $user->hasAnyRole(['Admin', 'Owner', 'Director', 'BranchAdmin']),
+            'canLogMaintenance' => $user->can('games.maintenance') || $user->hasAnyRole(['Admin', 'Owner', 'BranchAdmin', 'Technician']),
+            'gamesList' => $gamesList,
             'hrUsers' => $hrUsers,
             'employees' => $employees,
         ]);

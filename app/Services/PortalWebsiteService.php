@@ -486,6 +486,40 @@ class PortalWebsiteService
     }
 
     /**
+     * TT §2.3 — portal.land /api/erp/games kataloqundan tam oyun siyahısını çəkir.
+     */
+    public function getCatalogGames(?int $portalBranchId = null): array
+    {
+        $params = [];
+        if ($portalBranchId) {
+            $params['branch_id'] = $portalBranchId;
+        }
+
+        try {
+            $response = Http::timeout(8)
+                ->withHeaders([
+                    'X-ERP-API-KEY' => $this->apiToken,
+                    'Accept' => 'application/json',
+                ])
+                ->get("{$this->baseUrl}/api/erp/games", $params);
+
+            if ($response->successful()) {
+                return $response->json('games', []);
+            }
+        } catch (Exception $e) {
+            Log::warning("PortalWebsite getCatalogGames API failed: " . $e->getMessage());
+        }
+
+        // Offline / API cavab vermədikdə sadə DB fallback
+        $all = $this->getAllGames();
+        if ($portalBranchId) {
+            return array_values(array_filter($all, fn ($g) => (int) ($g['branch_id'] ?? 0) === $portalBranchId));
+        }
+
+        return $all;
+    }
+
+    /**
      * Xərclər hesabatını əldə edir (API + Direct DB fallback).
      */
     public function getExpensesReport(array $filters = []): array
