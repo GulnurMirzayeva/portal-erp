@@ -740,10 +740,10 @@ let chartInstMsg = new ApexCharts(
 );
 chartInstMsg.render();
 
-// 2. Instagram Followers Chart (Net)
+// 2. Instagram Followers Chart (Yeni izləyicilər - Подп.)
 let chartInstFollowers = new ApexCharts(
     document.querySelector("#chartInstagramFollowers"),
-    createLineChartOptions('İnstaqram Xalis', @json($chartData['instagram_followers_net']), '#0284c7')
+    createLineChartOptions('Yeni izləyici', @json($chartData['instagram_followers_new']), '#0284c7')
 );
 chartInstFollowers.render();
 
@@ -810,7 +810,7 @@ function recalcAllTotals() {
     let totalMsg = 0, totalNew = 0, totalLost = 0, totalNet = 0;
     let totalCalls = 0, totalTiktok = 0, totalWebUsers = 0, totalWebVisits = 0;
 
-    let arrMsg = [], arrNet = [], arrCalls = [], arrTiktok = [], arrWebUsers = [], arrWebVisits = [];
+    let arrMsg = [], arrNew = [], arrNet = [], arrCalls = [], arrTiktok = [], arrWebUsers = [], arrWebVisits = [];
 
     rows.forEach(tr => {
         const msg = parseInt(tr.querySelector('[data-field="instagram_messages"]')?.innerText.replace(/[^0-9-]/g, '') || '0', 10);
@@ -832,6 +832,7 @@ function recalcAllTotals() {
         totalWebVisits += vst;
 
         arrMsg.push(msg);
+        arrNew.push(nw);
         arrNet.push(net);
         arrCalls.push(cls);
         arrTiktok.push(ttk);
@@ -866,7 +867,7 @@ function recalcAllTotals() {
 
     // Live update charts
     chartInstMsg.updateSeries([{ data: arrMsg }]);
-    chartInstFollowers.updateSeries([{ data: arrNet }]);
+    chartInstFollowers.updateSeries([{ data: arrNew }]);
     chartCalls.updateSeries([{ data: arrCalls }]);
     chartTikTok.updateSeries([{ data: arrTiktok }]);
     chartWebUsers.updateSeries([{ data: arrWebUsers }]);

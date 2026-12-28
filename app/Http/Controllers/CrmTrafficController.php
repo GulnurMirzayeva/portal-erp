@@ -142,6 +142,7 @@ class CrmTrafficController extends Controller
         $chartData = [
             'days' => $chartDays,
             'instagram_messages' => array_column($dailyRows, 'instagram_messages'),
+            'instagram_followers_new' => array_column($dailyRows, 'instagram_followers_new'),
             'instagram_followers_net' => array_column($dailyRows, 'instagram_followers_net'),
             'calls' => array_column($dailyRows, 'calls'),
             'tiktok_followers_net' => array_column($dailyRows, 'tiktok_followers_net'),
