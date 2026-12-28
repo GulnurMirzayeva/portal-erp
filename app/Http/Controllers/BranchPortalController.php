@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\GameErpProfile;
 use App\Models\User;
 use App\Services\PortalWebsiteService;
+use App\Services\StaffingService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,8 @@ use Illuminate\View\View;
 class BranchPortalController extends Controller
 {
     public function __construct(
-        protected PortalWebsiteService $portalService
+        protected PortalWebsiteService $portalService,
+        protected StaffingService $staffingService
     ) {}
 
     /**
@@ -60,8 +62,10 @@ class BranchPortalController extends Controller
             ->toArray();
 
         $cards = $branches->map(function (AttendanceBranch $branch) use ($portalGamesByBranch, $todayCheckIns) {
-            $gamesCount = (int) ($portalGamesByBranch[$branch->portal_branch_id] ?? 0);
-            $requiredPerShift = $this->estimateShiftStaffCount($gamesCount);
+            $catalogGamesCount = (int) ($portalGamesByBranch[$branch->portal_branch_id] ?? 0);
+            $staffing = $this->staffingService->resolveForBranch($branch, Carbon::today(), $catalogGamesCount);
+            $gamesCount = $staffing['active_games_count'];
+            $requiredPerShift = $staffing['per_shift_total'];
             $checkedInCount = (int) ($todayCheckIns[$branch->id] ?? 0);
 
             // TT §2.1 indikator: Yaşıl (tam), Sarı (çatışmır), Qırmızı (heç kim yoxdur / aktyorsuz-resepşnsız)

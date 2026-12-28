@@ -54,6 +54,7 @@ use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HrDocumentController;
 use App\Http\Controllers\OrgStructureController;
+use App\Http\Controllers\StaffingRuleController;
 use App\Http\Controllers\TabelController;
 use App\Http\Controllers\WorkerTimeTypeController;
 use App\Http\Controllers\WorkerTypeController;
@@ -93,6 +94,12 @@ Route::middleware('auth')->group(function () {
         Route::patch('/{branch}/maintenance/{log}/resolve', [BranchGameController::class, 'resolveMaintenanceLog'])
             ->middleware(['branch.access:branch', 'role_or_permission:Admin|Owner|BranchAdmin|Technician|games.maintenance'])
             ->name('games.maintenance.resolve');
+    });
+
+    // TT §3.1 — Versiyalı Ştat Cədvəli (yalnız Sahibkar və Direktor)
+    Route::prefix('settings/staffing')->name('staffing.')->middleware('role_or_permission:Admin|Owner|Director|staffing.manage')->group(function () {
+        Route::get('/', [StaffingRuleController::class, 'index'])->name('index');
+        Route::post('/', [StaffingRuleController::class, 'store'])->name('store');
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
