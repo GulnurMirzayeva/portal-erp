@@ -96,10 +96,11 @@ Route::middleware('auth')->group(function () {
             ->name('games.maintenance.resolve');
     });
 
-    // TT §3.1 — Versiyalı Ştat Cədvəli (yalnız Sahibkar və Direktor)
+    // TT §3.1 — Versiyalı Ştat Cədvəli (yalnız Sahibkar, Direktor və Admin)
     Route::prefix('settings/staffing')->name('staffing.')->middleware('role_or_permission:Admin|Owner|Director|staffing.manage')->group(function () {
         Route::get('/', [StaffingRuleController::class, 'index'])->name('index');
         Route::post('/', [StaffingRuleController::class, 'store'])->name('store');
+        Route::delete('/{staffingRule}', [StaffingRuleController::class, 'destroy'])->name('destroy');
     });
 
     Route::get('/dashboard', [DashboardController::class, 'index'])

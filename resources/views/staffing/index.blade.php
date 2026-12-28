@@ -80,6 +80,21 @@
         box-shadow: 0 4px 12px rgba(16, 124, 65, 0.2); transition: all 0.16s;
     }
     .sf-btn-primary:hover { background: #0b5e30; transform: translateY(-1px); }
+    .sf-btn-edit {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 30px; padding: 0 11px; border-radius: 8px;
+        border: 1px solid #cbd5e1; background: #ffffff; color: #334155;
+        font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .sf-btn-edit:hover { border-color: #107c41; color: #107c41; background: #ecfdf5; }
+    .sf-btn-del {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 28px; padding: 0 10px; border-radius: 8px;
+        border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c;
+        font-size: 11.5px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .sf-btn-del:hover { background: #fee2e2; }
+    .sf-highlight { box-shadow: 0 0 0 3px rgba(16, 124, 65, 0.25) !important; border-color: #107c41 !important; }
 </style>
 @endpush
 
@@ -115,7 +130,7 @@
         <div class="sf-card">
             <div class="sf-card-head">
                 <h4>Cari qüvvədə olan cədvəl (1 növbə üçün)</h4>
-                <p>Yalnız Sahibkar və Direktor tərəfindən redaktə edilə bilər</p>
+                <p>İstənilən sətri «Redaktə et» düyməsi ilə yeni tarixdən qüvvəyə minəcək şəkildə dəyişə bilərsiniz</p>
             </div>
             <div class="sf-table-wrap">
                 <table class="sf-table">
@@ -127,6 +142,7 @@
                             <th>Admin</th>
                             <th>Gün ərzində cəmi</th>
                             <th>Qüvvədədir</th>
+                            <th style="text-align: right;">Əməliyyat</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -138,6 +154,15 @@
                                 <td>{{ $row['admins_per_branch'] }}</td>
                                 <td style="font-weight: 800; color: #107c41;">{{ $row['daily_total'] }}</td>
                                 <td style="color: #64748b; font-size: 12px;">{{ $row['effective_from'] ?: 'Standart' }}</td>
+                                <td style="text-align: right;">
+                                    <button
+                                        type="button"
+                                        class="sf-btn-edit"
+                                        onclick="fillStaffingForm({{ $row['games_count'] }}, {{ $row['base_actors'] }}, {{ $row['receptionists_per_shift'] }}, {{ $row['admins_per_branch'] }})"
+                                    >
+                                        Redaktə et
+                                    </button>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -145,9 +170,9 @@
             </div>
         </div>
 
-        <div class="sf-card">
+        <div class="sf-card" id="staffingFormCard">
             <div class="sf-card-head">
-                <h4>Yeni qayda / versiya əlavə et</h4>
+                <h4 id="staffingFormTitle">Yeni qayda / versiya əlavə et</h4>
                 <p>Dəyişiklik seçilən tarixdən qüvvəyə minir, keçmiş günləri dəyişmir</p>
             </div>
             <div class="sf-form-body">
@@ -156,32 +181,32 @@
                     <div class="sf-form-grid">
                         <div>
                             <label class="sf-label">Filialda oyun sayı</label>
-                            <input type="number" min="1" max="50" name="games_count" value="{{ old('games_count', 9) }}" class="sf-input" required>
+                            <input type="number" min="1" max="50" id="sf_games_count" name="games_count" value="{{ old('games_count', 9) }}" class="sf-input" required>
                         </div>
                         <div>
                             <label class="sf-label">Qüvvəyə minmə tarixi</label>
-                            <input type="date" name="effective_from" value="{{ old('effective_from', now()->toDateString()) }}" class="sf-input" required>
+                            <input type="date" id="sf_effective_from" name="effective_from" value="{{ old('effective_from', now()->toDateString()) }}" class="sf-input" required>
                         </div>
                     </div>
 
                     <div class="sf-form-grid-3">
                         <div>
                             <label class="sf-label">Aktyor (1 növbə)</label>
-                            <input type="number" min="0" max="50" name="actors_per_shift" value="{{ old('actors_per_shift', 5) }}" class="sf-input" required>
+                            <input type="number" min="0" max="50" id="sf_actors" name="actors_per_shift" value="{{ old('actors_per_shift', 5) }}" class="sf-input" required>
                         </div>
                         <div>
                             <label class="sf-label">Resepşn (1 növbə)</label>
-                            <input type="number" min="0" max="20" name="receptionists_per_shift" value="{{ old('receptionists_per_shift', 2) }}" class="sf-input" required>
+                            <input type="number" min="0" max="20" id="sf_receptionists" name="receptionists_per_shift" value="{{ old('receptionists_per_shift', 2) }}" class="sf-input" required>
                         </div>
                         <div>
                             <label class="sf-label">Admin</label>
-                            <input type="number" min="1" max="5" name="admins_per_branch" value="{{ old('admins_per_branch', 1) }}" class="sf-input">
+                            <input type="number" min="1" max="5" id="sf_admins" name="admins_per_branch" value="{{ old('admins_per_branch', 1) }}" class="sf-input">
                         </div>
                     </div>
 
                     <div style="margin-top: 12px;">
                         <label class="sf-label">Qeyd (səbəb)</label>
-                        <input type="text" name="note" value="{{ old('note') }}" class="sf-input" placeholder="Məs: 9 oyunlu yeni filial üçün">
+                        <input type="text" id="sf_note" name="note" value="{{ old('note') }}" class="sf-input" placeholder="Məs: 9 oyunlu yeni filial üçün">
                     </div>
 
                     <div style="margin-top: 16px;">
@@ -208,6 +233,7 @@
                             <th>Resepşn</th>
                             <th>Kim əlavə edib</th>
                             <th>Qeyd</th>
+                            <th style="text-align: right;">Sil</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -219,6 +245,13 @@
                                 <td style="font-weight: 700;">{{ $h->receptionists_per_shift }}</td>
                                 <td>{{ $h->createdBy?->name ?: 'Sistem' }}</td>
                                 <td style="color: #64748b;">{{ $h->note ?: '—' }}</td>
+                                <td style="text-align: right;">
+                                    <form method="POST" action="{{ route('staffing.destroy', $h) }}" onsubmit="return confirm('Bu versiyanı silmək istədiyinizə əminsiniz?');" style="display: inline;">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="sf-btn-del">Sil</button>
+                                    </form>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -227,4 +260,22 @@
         </div>
     @endif
 </div>
+
+@push('scripts')
+<script>
+    function fillStaffingForm(gamesCount, actors, receptionists, admins) {
+        document.getElementById('sf_games_count').value = gamesCount;
+        document.getElementById('sf_actors').value = actors;
+        document.getElementById('sf_receptionists').value = receptionists;
+        document.getElementById('sf_admins').value = admins;
+        document.getElementById('staffingFormTitle').textContent = gamesCount + ' oyun üçün yeni versiya (redaktə)';
+
+        const card = document.getElementById('staffingFormCard');
+        card.classList.add('sf-highlight');
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('sf_actors').focus();
+        setTimeout(() => card.classList.remove('sf-highlight'), 1400);
+    }
+</script>
+@endpush
 @endsection

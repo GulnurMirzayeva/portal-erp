@@ -58,4 +58,18 @@ class StaffingRuleController extends Controller
             ->route('staffing.index')
             ->with('success', "{$validated['games_count']} oyun üçün ştat qaydası ({$validated['effective_from']} tarixindən) əlavə edildi.");
     }
+
+    /**
+     * Səhvən əlavə olunmuş ştat qaydası versiyasını silir.
+     */
+    public function destroy(StaffingRule $staffingRule): RedirectResponse
+    {
+        $gamesCount = $staffingRule->games_count;
+        $date = $staffingRule->effective_from?->format('d.m.Y');
+        $staffingRule->delete();
+
+        return redirect()
+            ->route('staffing.index')
+            ->with('success', "{$gamesCount} oyun üçün {$date} versiyası silindi.");
+    }
 }
