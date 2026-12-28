@@ -4,6 +4,16 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/locale/{locale}', function (string $locale) {
+    if (!in_array($locale, \App\Http\Middleware\SetLocale::SUPPORTED_LOCALES, true)) {
+        $locale = 'az';
+    }
+
+    session(['locale' => $locale]);
+
+    return back()->withCookie(cookie('erp_locale', $locale, 60 * 24 * 365));
+})->where('locale', 'az|ru')->name('locale.switch');
+
 Route::get('/', function () {
     if (!auth()->check()) {
         return redirect()->route('login');
