@@ -7,6 +7,7 @@ use App\Models\AttendanceLog;
 use App\Models\Employee;
 use App\Models\GameErpProfile;
 use App\Models\User;
+use App\Services\BranchStructureService;
 use App\Services\PortalWebsiteService;
 use App\Services\StaffingService;
 use Carbon\Carbon;
@@ -19,7 +20,8 @@ class BranchPortalController extends Controller
 {
     public function __construct(
         protected PortalWebsiteService $portalService,
-        protected StaffingService $staffingService
+        protected StaffingService $staffingService,
+        protected BranchStructureService $structureService
     ) {}
 
     /**
@@ -159,6 +161,23 @@ class BranchPortalController extends Controller
             }
         }
 
+        $structureData = null;
+        $selectedDate = (string) $request->query('date', Carbon::today()->toDateString());
+        if ($activeTab === 'structure') {
+            try {
+                $parsedDate = Carbon::parse($selectedDate);
+            } catch (\Throwable) {
+                $parsedDate = Carbon::today();
+                $selectedDate = $parsedDate->toDateString();
+            }
+
+            $catalogGamesCount = 0;
+            if ($branch->portal_branch_id) {
+                $catalogGamesCount = count($this->portalService->getCatalogGames((int) $branch->portal_branch_id));
+            }
+            $structureData = $this->structureService->build($branch, $parsedDate, $catalogGamesCount);
+        }
+
         return view('branches.show', [
             'branch' => $branch,
             'visibleTabs' => $visibleTabs,
@@ -167,6 +186,8 @@ class BranchPortalController extends Controller
             'canManageGames' => $user->can('games.manage') || $user->hasAnyRole(['Admin', 'Owner', 'Director', 'BranchAdmin']),
             'canLogMaintenance' => $user->can('games.maintenance') || $user->hasAnyRole(['Admin', 'Owner', 'BranchAdmin', 'Technician']),
             'gamesList' => $gamesList,
+            'structureData' => $structureData,
+            'selectedDate' => $selectedDate,
             'hrUsers' => $hrUsers,
             'employees' => $employees,
         ]);

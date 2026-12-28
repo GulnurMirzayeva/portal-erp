@@ -185,8 +185,7 @@
             @if($activeTab === 'games')
                 @include('branches.partials.tab_games')
             @elseif($activeTab === 'structure')
-                <h5 class="mb-2">{{ __('erp.branch_tabs.structure') }}</h5>
-                <p class="text-muted mb-0">Bu bölmə Addım 1.8-də oyun sayına görə avtomatik qurulan canlı 1-ci və 2-ci növbə sxemi ilə doldurulacaq.</p>
+                @include('branches.partials.tab_structure')
             @elseif($activeTab === 'schedule')
                 <h5 class="mb-2">{{ __('erp.branch_tabs.schedule') }}</h5>
                 <p class="text-muted mb-0">Bu bölmə Mərhələ 2 (Addım 2.2) həftəlik/aylıq qrafik modulu ilə doldurulacaq.</p>
