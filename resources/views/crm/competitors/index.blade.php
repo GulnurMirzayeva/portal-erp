@@ -1,6 +1,6 @@
 @extends('layouts.erp')
 
-@section('title', 'Rəqib Analizi — Portal ERP')
+@section('title', 'Rəqib Analizi — ' . $year . ' (' . ($tab === 'prices' ? 'Qiymətlər' : 'Sosial Şəbəkələr') . ')')
 @section('page-title', 'RƏQİB ANALİZİ')
 
 @section('breadcrumb')
@@ -12,170 +12,343 @@
 @push('css')
 <style>
     .comp-wrapper {
-        padding-bottom: 40px;
+        padding-bottom: 36px;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    .comp-toolbar {
+    /* Alert Banner */
+    .comp-alert-success {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        color: #065f46;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    .comp-alert-close {
+        background: transparent;
+        border: none;
+        color: #065f46;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0 4px;
+    }
+
+    /* 1. Top Year & Tab Selector Bar (matching expenses branch-pill bar) */
+    .comp-selector-card {
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 12px 18px;
-        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-        margin-bottom: 16px;
+        border: 1px solid #e2e8e4;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        padding: 10px 14px;
+        margin-bottom: 12px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 12px;
+        gap: 10px;
     }
 
-    .comp-tabs {
-        display: inline-flex;
-        background: #f1f5f9;
-        padding: 4px;
-        border-radius: 10px;
-        gap: 4px;
+    .comp-pill-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
-    .comp-tab-link {
-        padding: 7px 16px;
-        border-radius: 8px;
-        font-size: 13px;
+    .comp-pill-label {
+        font-size: 11.5px;
         font-weight: 700;
-        color: #475569;
-        text-decoration: none;
-        transition: all 0.15s;
+        text-transform: uppercase;
+        color: #6b7a70;
+        letter-spacing: 0.4px;
+        margin-right: 4px;
     }
 
-    .comp-tab-link.active {
+    .branch-pill {
+        border-radius: 5px;
+        padding: 6px 14px;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #dcdcdc;
+        background: #ffffff;
+        color: #495057;
+        transition: all 0.15s ease;
+    }
+    .branch-pill:hover {
+        background: #eef7ee;
+        border-color: #107c41;
+        color: #107c41;
+    }
+    .branch-pill.active {
         background: #107c41;
         color: #ffffff;
+        border-color: #107c41;
         box-shadow: 0 2px 6px rgba(16, 124, 65, 0.25);
     }
 
-    .comp-tab-link:not(.active):hover {
-        color: #0f172a;
-        background: #e2e8f0;
+    /* 2. Green Excel Ribbon Toolbar (matching expenses .excel-ribbon) */
+    .excel-ribbon {
+        background: #107c41;
+        color: #ffffff;
+        padding: 10px 18px;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
     }
 
-    /* Full Excel-style sheet container */
-    .excel-sheet-card {
+    .excel-ribbon-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.2px;
+    }
+
+    .excel-ribbon-badge {
+        background: rgba(255, 255, 255, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+    }
+
+    .excel-ribbon-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .excel-search-input {
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        color: #ffffff;
+        font-size: 12.5px;
+        padding: 6px 12px;
+        border-radius: 4px;
+        width: 220px;
+        outline: none;
+        transition: all 0.15s ease;
+    }
+    .excel-search-input::placeholder {
+        color: rgba(255, 255, 255, 0.75);
+    }
+    .excel-search-input:focus {
         background: #ffffff;
-        border: 1px solid #cbd5e1;
-        border-radius: 12px;
-        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+        color: #1e293b;
+        border-color: #ffffff;
+    }
+    .excel-search-input:focus::placeholder {
+        color: #94a3b8;
+    }
+
+    .excel-btn {
+        background: rgba(255, 255, 255, 0.15);
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 14px;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+    .excel-btn:hover {
+        background: rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+        border-color: #ffffff;
+    }
+
+    .excel-btn-save {
+        background: #ffffff;
+        color: #107c41 !important;
+        font-weight: 700;
+        border: 1px solid #ffffff;
+    }
+    .excel-btn-save:hover {
+        background: #f0fdf4;
+        color: #0b5e30 !important;
+    }
+
+    /* 3. Excel Workbook Container (matching expenses .excel-container) */
+    .excel-container {
+        background: #ffffff;
+        border: 1px solid #d4d4d4;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
         overflow: hidden;
     }
 
-    .excel-sheet-scroll {
+    .excel-top-scrollbar-wrap {
+        overflow-x: auto;
+        overflow-y: hidden;
+        height: 12px;
+        background: #f1f3f4;
+        border-bottom: 1px solid #e0e0e0;
+    }
+    .excel-top-scrollbar-inner {
+        height: 1px;
+    }
+
+    .excel-table-wrapper {
         overflow: auto;
-        max-height: 76vh;
+        max-height: calc(100vh - 295px);
+        min-height: 420px;
+        background: #ffffff;
         position: relative;
     }
 
-    .excel-sheet-table {
+    table.excel-table {
         border-collapse: separate;
         border-spacing: 0;
         width: max-content;
         min-width: 100%;
         font-size: 12.5px;
-        color: #0f172a;
+        color: #212529;
+        margin: 0;
     }
 
-    .excel-sheet-table th,
-    .excel-sheet-table td {
-        border-right: 1px solid #cbd5e1;
-        border-bottom: 1px solid #cbd5e1;
+    table.excel-table th,
+    table.excel-table td {
+        border-right: 1px solid #d4d4d4;
+        border-bottom: 1px solid #d4d4d4;
         padding: 5px 8px;
         text-align: center;
         white-space: nowrap;
+        vertical-align: middle;
         background: #ffffff;
     }
 
-    /* Sticky Header Rows */
-    .excel-sheet-table thead tr:first-child th {
+    /* Excel Sticky Headers */
+    table.excel-table thead tr.header-row-1 th {
         position: sticky;
         top: 0;
         z-index: 20;
-        background: #f8fafc;
-        font-weight: 800;
-        color: #0f172a;
-        border-bottom: 1px solid #94a3b8;
+        background: #f1f3f4;
+        color: #1e293b;
+        font-weight: 700;
+        font-size: 12.5px;
         height: 32px;
+        border-bottom: 1px solid #c4c9cf;
     }
 
-    .excel-sheet-table thead tr:nth-child(2) th {
+    table.excel-table thead tr.header-row-2 th {
         position: sticky;
         top: 32px;
         z-index: 20;
-        background: #f1f5f9;
-        font-weight: 700;
+        background: #f8f9fa;
+        color: #5f6368;
+        font-weight: 600;
         font-size: 11.5px;
-        color: #475569;
-        border-bottom: 2px solid #94a3b8;
-        height: 28px;
+        height: 27px;
+        border-bottom: 2px solid #adb5bd;
     }
 
-    /* Sticky Left Columns */
-    .sticky-col-1 {
+    /* Sticky Row Index & Left Columns */
+    .row-idx-col {
         position: sticky;
         left: 0;
+        z-index: 16;
+        width: 38px;
+        min-width: 38px;
+        max-width: 38px;
+        background: #f8f9fa !important;
+        color: #6c757d;
+        font-weight: 600;
+        font-size: 11px;
+        user-select: none;
+        border-right: 1px solid #c4c9cf !important;
+    }
+
+    .sticky-col-1 {
+        position: sticky;
+        left: 38px;
         z-index: 15;
         min-width: 155px;
-        max-width: 170px;
+        max-width: 175px;
         font-weight: 700;
+        color: #1e293b;
         background: #ffffff !important;
-        border-right: 1.5px solid #94a3b8 !important;
+        border-right: 1.5px solid #adb5bd !important;
         white-space: normal !important;
+        line-height: 1.25;
     }
 
     .sticky-col-2 {
         position: sticky;
-        left: 155px;
+        left: 193px;
         z-index: 15;
-        min-width: 145px;
-        max-width: 165px;
+        min-width: 150px;
+        max-width: 175px;
         background: #ffffff !important;
-        border-right: 1.5px solid #94a3b8 !important;
+        border-right: 1.5px solid #adb5bd !important;
         text-align: left !important;
+        color: #334155;
     }
 
     .sticky-col-3 {
         position: sticky;
-        left: 300px;
+        left: 343px;
         z-index: 15;
-        min-width: 68px;
+        min-width: 66px;
         background: #ffffff !important;
         border-right: 2px solid #94a3b8 !important;
     }
 
-    .excel-sheet-table thead th.sticky-col-1,
-    .excel-sheet-table thead th.sticky-col-2,
-    .excel-sheet-table thead th.sticky-col-3 {
+    table.excel-table thead th.row-idx-col,
+    table.excel-table thead th.sticky-col-1,
+    table.excel-table thead th.sticky-col-2,
+    table.excel-table thead th.sticky-col-3 {
         z-index: 30 !important;
-        background: #f1f5f9 !important;
+        background: #e9ecef !important;
+        color: #1e293b;
     }
 
     /* Category Divider Row */
     .excel-cat-row td {
-        background: #e2e8f0 !important;
-        font-weight: 800;
-        font-size: 13px;
-        color: #0f172a;
+        background: #e8f5e9 !important;
+        color: #0b5e30 !important;
+        font-weight: 700;
+        font-size: 12.5px;
         text-align: left !important;
-        padding: 7px 14px !important;
-        border-top: 2px solid #94a3b8;
-        border-bottom: 1.5px solid #94a3b8;
+        padding: 6px 14px !important;
+        border-top: 2px solid #a5d6a7;
+        border-bottom: 1.5px solid #a5d6a7;
+        letter-spacing: 0.2px;
     }
 
     /* Company group divider */
     .company-group-end td {
-        border-bottom: 2px solid #64748b !important;
+        border-bottom: 2px solid #94a3b8 !important;
     }
 
     /* Month divider */
     .month-sep-right {
-        border-right: 2px solid #94a3b8 !important;
+        border-right: 2px solid #adb5bd !important;
     }
 
     /* Own brand row (Portal Games) */
@@ -185,56 +358,178 @@
     .own-company-row td.sticky-col-1,
     .own-company-row td.sticky-col-2,
     .own-company-row td.sticky-col-3 {
-        background: #dcfce7 !important;
-        color: #065f46;
+        background: #d1fae5 !important;
+        color: #065f46 !important;
+    }
+
+    table.excel-table tbody tr:not(.excel-cat-row):hover td:not(.cell-color-red):not(.cell-color-yellow) {
+        background-color: #fafbfc;
     }
 
     /* Editable Cells */
-    .comp-cell {
-        min-width: 58px;
-        cursor: text;
-        transition: background-color 0.12s;
+    td.excel-cell {
+        min-width: 56px;
+        cursor: cell;
+        outline: none;
+        transition: background-color 0.12s ease;
     }
-    .comp-cell-promo {
-        min-width: 72px;
+    td.excel-cell-promo {
+        min-width: 74px;
         font-size: 11.5px;
         color: #475569;
     }
-    .comp-cell-social {
+    td.excel-cell-social {
         min-width: 74px;
     }
-    .comp-cell:focus {
-        outline: 2px solid #107c41;
-        outline-offset: -2px;
-        background: #f0fdf4 !important;
+    td.excel-cell:focus {
+        background-color: #ffffff !important;
+        box-shadow: inset 0 0 0 2px #107c41;
+        position: relative;
+        z-index: 4;
     }
-    .comp-cell.saved-flash {
+    td.excel-cell.saved-flash {
         background-color: #bbf7d0 !important;
     }
 
     /* Exact Excel highlight colors */
-    .cell-color-red {
+    td.cell-color-red {
         background-color: #ef4444 !important;
         color: #ffffff !important;
         font-weight: 700;
     }
-    .cell-color-yellow {
+    td.cell-color-yellow {
         background-color: #fde047 !important;
         color: #0f172a !important;
         font-weight: 700;
     }
 
-    /* Context Menu for cell color */
+    /* Social Link Style */
+    .comp-link-anchor {
+        color: #107c41;
+        font-weight: 600;
+        text-decoration: underline;
+        font-size: 12px;
+    }
+    .comp-link-anchor:hover {
+        color: #0b5e30;
+    }
+    .comp-link-btn {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        cursor: pointer;
+        font-size: 12px;
+        padding: 0 3px;
+    }
+    .comp-link-btn:hover {
+        color: #107c41;
+    }
+
+    /* Item / Platform row inner flex & delete button */
+    .item-cell-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+    }
+    .del-row-btn {
+        opacity: 0;
+        color: #dc3545;
+        cursor: pointer;
+        padding: 1px 4px;
+        border-radius: 4px;
+        border: none;
+        background: transparent;
+        font-size: 14px;
+        line-height: 1;
+        transition: all 0.15s ease;
+    }
+    tr:hover .del-row-btn {
+        opacity: 0.75;
+    }
+    .del-row-btn:hover {
+        opacity: 1 !important;
+        background: #ffe3e3;
+    }
+
+    /* 4. Bottom Excel Sheet Tabs Bar (exact match to expenses .excel-sheets-bar) */
+    .excel-sheets-bar {
+        background: #f1f3f4;
+        border-top: 1px solid #d4d4d4;
+        padding: 4px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        flex-wrap: wrap;
+    }
+
+    .excel-tabs-scroll-container {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        white-space: nowrap;
+        padding: 3px 2px 4px 2px;
+    }
+
+    .excel-tab {
+        background: #e9ecef;
+        color: #495057;
+        font-weight: 500;
+        padding: 5px 13px;
+        border-radius: 4px 4px 0 0;
+        border: 1px solid #ced4da;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+        flex-shrink: 0;
+        user-select: none;
+        transition: all 0.15s ease;
+        font-size: 12px;
+    }
+    .excel-tab:hover {
+        background: #f8f9fa;
+        color: #107c41;
+        border-color: #adb5bd;
+    }
+    .excel-tab.active {
+        background: #ffffff;
+        color: #107c41;
+        font-weight: 700;
+        border-color: #ced4da #ced4da transparent #ced4da;
+        border-bottom: 3px solid #107c41;
+        box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .excel-sheets-summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding-left: 12px;
+        border-left: 1px solid #d4d4d4;
+        font-size: 12px;
+        color: #495057;
+    }
+    .excel-stat-divider {
+        color: #ced4da;
+    }
+
+    /* Right-Click Cell Color Context Menu */
     #cellColorMenu {
         position: fixed;
         display: none;
-        z-index: 9999;
+        z-index: 10070;
         background: #ffffff;
         border: 1px solid #cbd5e1;
-        border-radius: 10px;
-        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
-        padding: 6px;
-        min-width: 170px;
+        border-radius: 8px;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+        padding: 5px;
+        min-width: 185px;
     }
     #cellColorMenu button {
         width: 100%;
@@ -242,9 +537,10 @@
         background: transparent;
         text-align: left;
         padding: 7px 10px;
-        border-radius: 6px;
+        border-radius: 5px;
         font-size: 12.5px;
         font-weight: 600;
+        color: #1e293b;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -259,77 +555,250 @@
         border-radius: 4px;
         border: 1px solid #cbd5e1;
         display: inline-block;
+        flex-shrink: 0;
     }
 
-    .row-del-btn {
-        opacity: 0;
-        border: none;
-        background: transparent;
-        color: #ef4444;
-        padding: 0 3px;
-        cursor: pointer;
-        font-size: 12px;
-        transition: opacity 0.15s;
+    /* Native ERP Custom Modal (matching expenses .expense-modal-backdrop) */
+    .comp-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10050;
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
     }
-    tr:hover .row-del-btn {
-        opacity: 1;
+    .comp-modal-backdrop.is-open {
+        display: flex;
+    }
+    .comp-modal-dialog {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05);
+        width: 100%;
+        max-width: 440px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+    .comp-modal-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid #eef2f6;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #fafbfc;
+    }
+    .comp-modal-title {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0;
+    }
+    .comp-modal-close {
+        background: transparent;
+        border: none;
+        color: #94a3b8;
+        font-size: 20px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 4px;
+    }
+    .comp-modal-close:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+    .comp-modal-body {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .comp-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 5px;
+    }
+    .comp-input {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        font-size: 13px;
+        color: #0f172a;
+        background: #ffffff;
+        outline: none;
+        transition: border-color 0.15s;
+    }
+    .comp-input:focus {
+        border-color: #107c41;
+        box-shadow: 0 0 0 3px rgba(16, 124, 65, 0.12);
+    }
+    .comp-checkbox-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .comp-checkbox-label {
+        display: inline-flex !important;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px !important;
+        font-weight: 500 !important;
+        color: #1e293b !important;
+        cursor: pointer;
+        margin-bottom: 0 !important;
+    }
+    .comp-modal-footer {
+        padding: 12px 18px;
+        border-top: 1px solid #eef2f6;
+        background: #fafbfc;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    .comp-btn-cancel {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        padding: 7px 14px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .comp-btn-cancel:hover {
+        background: #f1f5f9;
+    }
+    .comp-btn-submit {
+        background: #107c41;
+        border: 1px solid #0b5e30;
+        color: #ffffff;
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .comp-btn-submit:hover {
+        background: #0b5e30;
+    }
+
+    /* Floating Toast Notification */
+    #excelToast {
+        display: none;
+        position: fixed;
+        top: 20px;
+        right: 25px;
+        z-index: 10090;
+        background: #107c41;
+        color: #ffffff;
+        padding: 10px 18px;
+        border-radius: 6px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+        font-size: 13px;
+        font-weight: 600;
+        align-items: center;
+        gap: 8px;
     }
 </style>
 @endpush
 
 @section('content')
+@php
+    $totalCompanies = 0;
+    $totalRows = 0;
+    if ($tab === 'prices') {
+        foreach ($priceGroups as $comps) {
+            $totalCompanies += count($comps);
+            foreach ($comps as $c) { $totalRows += count($c['items']); }
+        }
+    } else {
+        foreach ($socialGroups as $comps) {
+            $totalCompanies += count($comps);
+            foreach ($comps as $c) { $totalRows += count($c['accounts']); }
+        }
+    }
+@endphp
+
 <div class="comp-wrapper">
+    {{-- Toast --}}
+    <div id="excelToast">
+        <span>✓</span>
+        <span id="toastMessage">Yadda saxlanıldı</span>
+    </div>
 
     @if(session('success'))
-        <div class="alert alert-success alert-dismissible fade show py-2 px-3 mb-3" role="alert">
-            {{ session('success') }}
-            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        <div class="comp-alert-success" id="compFlashAlert">
+            <span>✓ {{ session('success') }}</span>
+            <button type="button" class="comp-alert-close" onclick="this.parentElement.remove()">&times;</button>
         </div>
     @endif
 
-    {{-- TOOLBAR --}}
-    <div class="comp-toolbar">
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-            {{-- Sheet Tabs --}}
-            <div class="comp-tabs">
-                <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'prices']) }}"
-                   class="comp-tab-link {{ $tab === 'prices' ? 'active' : '' }}">
-                    {{ $year }} Qiymətlər (Цены)
+    {{-- 1. TOP SELECTOR BAR (Years + Sheet Type) --}}
+    <div class="comp-selector-card">
+        <div class="comp-pill-group">
+            <span class="comp-pill-label">İl:</span>
+            @foreach($availableYears as $y)
+                <a href="{{ route('crm.competitors.index', ['year' => $y, 'tab' => $tab]) }}"
+                   class="branch-pill {{ $y == $year ? 'active' : '' }}">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>{{ $y }}</span>
                 </a>
-                <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'social']) }}"
-                   class="comp-tab-link {{ $tab === 'social' ? 'active' : '' }}">
-                    {{ $year }} Sosial Şəbəkələr (Соц. сети)
-                </a>
-            </div>
-
-            {{-- Year Selector --}}
-            <div class="d-flex align-items-center gap-2">
-                <label class="mb-0 fw-semibold text-muted" style="font-size: 13px;">İl:</label>
-                <select class="form-select form-select-sm fw-bold" style="width: 95px;"
-                        onchange="location.href='{{ route('crm.competitors.index') }}?tab={{ $tab }}&year=' + this.value">
-                    @foreach($availableYears as $y)
-                        <option value="{{ $y }}" {{ $y == $year ? 'selected' : '' }}>{{ $y }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            {{-- Quick Search --}}
-            <input type="text" id="compSearchInput" class="form-control form-control-sm"
-                   style="width: 210px;" placeholder="Şirkət və ya oyun axtar..."
-                   oninput="filterCompetitorRows(this.value)">
+            @endforeach
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="comp-pill-group">
+            <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'prices']) }}"
+               class="branch-pill {{ $tab === 'prices' ? 'active' : '' }}">
+                Qiymətlər (Цены)
+            </a>
+            <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'social']) }}"
+               class="branch-pill {{ $tab === 'social' ? 'active' : '' }}">
+                Sosial Şəbəkələr (Соц. сети)
+            </a>
+        </div>
+    </div>
+
+    {{-- 2. GREEN EXCEL RIBBON TOOLBAR --}}
+    <div class="excel-ribbon">
+        <div class="excel-ribbon-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2">
+                <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                <path d="M3 9h18"></path>
+                <path d="M3 15h18"></path>
+                <path d="M9 3v18"></path>
+                <path d="M15 3v18"></path>
+            </svg>
+            <span>Rəqib Analizi — {{ $year }} {{ $tab === 'prices' ? 'Qiymətlər (Цены)' : 'Sosial Şəbəkələr (Соц. сети)' }}</span>
+            <span class="excel-ribbon-badge">{{ $totalCompanies }} şirkət • {{ $totalRows }} sətir</span>
+        </div>
+
+        <div class="excel-ribbon-actions">
+            <input type="text" id="compSearchInput" class="excel-search-input"
+                   placeholder="Şirkət və ya oyun axtar..."
+                   oninput="filterCompetitorRows(this.value)">
+
             @if($canEdit)
-                <span class="text-muted d-none d-xl-inline" style="font-size: 11.5px;">
-                    Sağ klik: xana rəngi (sarı/qırmızı)
-                </span>
                 @if($tab === 'prices')
-                    <button type="button" class="btn btn-sm btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#addPriceItemModal">
+                    <button type="button" class="excel-btn excel-btn-save" onclick="openCompModal('addPriceItemModal')">
                         + Yeni Şirkət / Oyun
                     </button>
                 @else
-                    <button type="button" class="btn btn-sm btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#addSocialCompanyModal">
+                    <button type="button" class="excel-btn excel-btn-save" onclick="openCompModal('addSocialCompanyModal')">
                         + Yeni Şirkət (Sosial)
                     </button>
                 @endif
@@ -337,20 +806,27 @@
         </div>
     </div>
 
-    {{-- TAB 1: PRICES (Цены) --}}
-    @if($tab === 'prices')
-        <div class="excel-sheet-card">
-            <div class="excel-sheet-scroll">
-                <table class="excel-sheet-table" id="competitorPricesTable">
+    {{-- 3. EXCEL WORKBOOK CONTAINER --}}
+    <div class="excel-container">
+        {{-- Synchronized Top Horizontal Scrollbar --}}
+        <div class="excel-top-scrollbar-wrap" id="topScrollWrap">
+            <div class="excel-top-scrollbar-inner" id="topScrollInner"></div>
+        </div>
+
+        <div class="excel-table-wrapper" id="mainTableWrap">
+            @if($tab === 'prices')
+                {{-- TAB 1: PRICES (Цены) --}}
+                <table class="excel-table" id="competitorActiveTable">
                     <thead>
-                        <tr>
+                        <tr class="header-row-1">
+                            <th rowspan="2" class="row-idx-col">#</th>
                             <th rowspan="2" class="sticky-col-1">Şirkət adı</th>
                             <th rowspan="2" class="sticky-col-2">Oyunlar / Xidmət</th>
                             @foreach($monthsAz as $mNum => $mName)
                                 <th colspan="3" class="month-sep-right">{{ $mName }}</th>
                             @endforeach
                         </tr>
-                        <tr>
+                        <tr class="header-row-2">
                             @foreach($monthsAz as $mNum => $mName)
                                 <th>Həftəiçi</th>
                                 <th>Həftəsonu</th>
@@ -359,33 +835,34 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php $rowNum = 0; @endphp
                         @forelse($priceGroups as $category => $companies)
-                            @if($category !== 'Kvestlər')
-                                <tr class="excel-cat-row" data-cat-row="1">
-                                    <td colspan="38">{{ $category }}</td>
-                                </tr>
-                            @endif
+                            <tr class="excel-cat-row" data-cat-row="1">
+                                <td colspan="39">{{ $category }}</td>
+                            </tr>
 
                             @foreach($companies as $comp)
                                 @php $rowCount = count($comp['items']); @endphp
                                 @foreach($comp['items'] as $idx => $entry)
                                     @php
+                                        $rowNum++;
                                         $item = $entry['model'];
                                         $isLast = ($idx === $rowCount - 1);
                                         $searchKey = mb_strtolower($comp['company_name'] . ' ' . ($item->item_name ?? '') . ' ' . $category);
                                     @endphp
                                     <tr data-search="{{ $searchKey }}"
                                         class="{{ $comp['is_own'] ? 'own-company-row' : '' }} {{ $isLast ? 'company-group-end' : '' }}">
+                                        <td class="row-idx-col">{{ $rowNum }}</td>
                                         @if($idx === 0)
                                             <td rowspan="{{ $rowCount }}" class="sticky-col-1">
                                                 {{ $comp['company_name'] }}
                                             </td>
                                         @endif
                                         <td class="sticky-col-2">
-                                            <div class="d-flex align-items-center justify-content-between gap-1">
+                                            <div class="item-cell-inner">
                                                 <span>{{ $item->item_name ?? '—' }}</span>
                                                 @if($canEdit)
-                                                    <button type="button" class="row-del-btn" title="Sətri sil"
+                                                    <button type="button" class="del-row-btn" title="Sətri sil"
                                                             onclick="deletePriceItem({{ $item->id }})">&times;</button>
                                                 @endif
                                             </div>
@@ -398,7 +875,7 @@
                                                 $weColor = $p && $p->weekend_color ? 'cell-color-' . $p->weekend_color : '';
                                                 $prColor = $p && $p->promo_color ? 'cell-color-' . $p->promo_color : '';
                                             @endphp
-                                            <td class="comp-cell {{ $wdColor }}"
+                                            <td class="excel-cell {{ $wdColor }}"
                                                 contenteditable="{{ $canEdit ? 'true' : 'false' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
@@ -408,7 +885,7 @@
                                                 onblur="savePriceCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $p->weekday_price ?? '' }}</td>
 
-                                            <td class="comp-cell {{ $weColor }}"
+                                            <td class="excel-cell {{ $weColor }}"
                                                 contenteditable="{{ $canEdit ? 'true' : 'false' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
@@ -418,7 +895,7 @@
                                                 onblur="savePriceCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $p->weekend_price ?? '' }}</td>
 
-                                            <td class="comp-cell comp-cell-promo month-sep-right {{ $prColor }}"
+                                            <td class="excel-cell excel-cell-promo month-sep-right {{ $prColor }}"
                                                 contenteditable="{{ $canEdit ? 'true' : 'false' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
@@ -433,73 +910,73 @@
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="38" class="text-center py-5 text-muted">
-                                    Hələ rəqib qiymət datası əlavə edilməyib. Yuxarıdan <strong>+ Yeni Şirkət / Oyun</strong> düyməsi ilə əlavə edə və ya SQL yükləyə bilərsiniz.
+                                <td colspan="39" style="padding: 48px 16px; color: #6b7a70; text-align: center;">
+                                    {{ $year }}-ci il üçün qiymət datası hələ əlavə edilməyib. Yuxarıdan <strong>+ Yeni Şirkət / Oyun</strong> düyməsi ilə əlavə edə və ya SQL yükləyə bilərsiniz.
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
-            </div>
-        </div>
-    @else
-    {{-- TAB 2: SOCIAL MEDIA (Соц. сети) --}}
-        <div class="excel-sheet-card">
-            <div class="excel-sheet-scroll">
-                <table class="excel-sheet-table" id="competitorSocialTable">
+            @else
+                {{-- TAB 2: SOCIAL MEDIA (Соц. сети) --}}
+                <table class="excel-table" id="competitorActiveTable">
                     <thead>
-                        <tr>
+                        <tr class="header-row-1">
+                            <th class="row-idx-col">#</th>
                             <th class="sticky-col-1">Şirkət</th>
                             <th class="sticky-col-2">Platforma</th>
                             <th class="sticky-col-3">Link</th>
                             @foreach($monthsAz as $mNum => $mName)
-                                <th class="comp-cell-social">{{ $mName }}</th>
+                                <th class="excel-cell-social">{{ $mName }}</th>
                             @endforeach
                         </tr>
                     </thead>
                     <tbody>
+                        @php $rowNum = 0; @endphp
                         @forelse($socialGroups as $category => $companies)
                             <tr class="excel-cat-row" data-cat-row="1">
-                                <td colspan="15">{{ $category }}</td>
+                                <td colspan="16">{{ $category }}</td>
                             </tr>
 
                             @foreach($companies as $comp)
                                 @php $rowCount = count($comp['accounts']); @endphp
                                 @foreach($comp['accounts'] as $idx => $entry)
                                     @php
+                                        $rowNum++;
                                         $acc = $entry['model'];
                                         $isLast = ($idx === $rowCount - 1);
                                         $searchKey = mb_strtolower($comp['company_name'] . ' ' . $acc->platform . ' ' . $category);
                                     @endphp
                                     <tr data-search="{{ $searchKey }}"
                                         class="{{ $comp['is_own'] ? 'own-company-row' : '' }} {{ $isLast ? 'company-group-end' : '' }}">
+                                        <td class="row-idx-col">{{ $rowNum }}</td>
                                         @if($idx === 0)
                                             <td rowspan="{{ $rowCount }}" class="sticky-col-1">
                                                 {{ $comp['company_name'] }}
                                             </td>
                                         @endif
                                         <td class="sticky-col-2">
-                                            <div class="d-flex align-items-center justify-content-between gap-1">
+                                            <div class="item-cell-inner">
                                                 <span>{{ $acc->platform }}</span>
                                                 @if($canEdit)
-                                                    <button type="button" class="row-del-btn" title="Sətri sil"
+                                                    <button type="button" class="del-row-btn" title="Sətri sil"
                                                             onclick="deleteSocialAccount({{ $acc->id }})">&times;</button>
                                                 @endif
                                             </div>
                                         </td>
                                         <td class="sticky-col-3">
                                             @if($acc->profile_url)
-                                                <a href="{{ $acc->profile_url }}" target="_blank" rel="noopener" class="text-primary fw-semibold text-decoration-underline">Link</a>
+                                                <a href="{{ $acc->profile_url }}" target="_blank" rel="noopener" class="comp-link-anchor">Link</a>
                                                 @if($canEdit)
-                                                    <button type="button" class="btn btn-link btn-sm p-0 ms-1 text-muted" title="Linki dəyiş"
+                                                    <button type="button" class="comp-link-btn" title="Linki dəyiş"
                                                             onclick="editSocialLink({{ $acc->id }}, @js($acc->profile_url))">&#9998;</button>
                                                 @endif
                                             @else
                                                 @if($canEdit)
-                                                    <button type="button" class="btn btn-link btn-sm p-0 text-muted text-decoration-none"
+                                                    <button type="button" class="comp-link-btn" title="Link əlavə et"
                                                             onclick="editSocialLink({{ $acc->id }}, '')">-</button>
                                                 @else
-                                                    <span class="text-muted">-</span>
+                                                    <span style="color:#94a3b8;">-</span>
                                                 @endif
                                             @endif
                                         </td>
@@ -509,7 +986,7 @@
                                                 $mRec = $entry['months'][$mNum] ?? null;
                                                 $cClass = $mRec && $mRec->cell_color ? 'cell-color-' . $mRec->cell_color : '';
                                             @endphp
-                                            <td class="comp-cell comp-cell-social {{ $cClass }}"
+                                            <td class="excel-cell excel-cell-social {{ $cClass }}"
                                                 contenteditable="{{ $canEdit ? 'true' : 'false' }}"
                                                 data-type="social"
                                                 data-account-id="{{ $acc->id }}"
@@ -524,16 +1001,42 @@
                             @endforeach
                         @empty
                             <tr>
-                                <td colspan="15" class="text-center py-5 text-muted">
-                                    Hələ sosial şəbəkə datası əlavə edilməyib. Yuxarıdan <strong>+ Yeni Şirkət (Sosial)</strong> düyməsi ilə əlavə edə və ya SQL yükləyə bilərsiniz.
+                                <td colspan="16" style="padding: 48px 16px; color: #6b7a70; text-align: center;">
+                                    {{ $year }}-ci il üçün sosial şəbəkə datası hələ əlavə edilməyib. Yuxarıdan <strong>+ Yeni Şirkət (Sosial)</strong> düyməsi ilə əlavə edə və ya SQL yükləyə bilərsiniz.
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
+            @endif
+        </div>
+
+        {{-- 4. BOTTOM EXCEL SHEET TABS BAR (Google Sheets / Excel style) --}}
+        <div class="excel-sheets-bar">
+            <div class="excel-tabs-scroll-container">
+                @foreach($availableYears as $y)
+                    <a href="{{ route('crm.competitors.index', ['year' => $y, 'tab' => 'prices']) }}"
+                       class="excel-tab {{ ($y == $year && $tab === 'prices') ? 'active' : '' }}">
+                        {{ $y }} Qiymətlər (Цены)
+                    </a>
+                    <a href="{{ route('crm.competitors.index', ['year' => $y, 'tab' => 'social']) }}"
+                       class="excel-tab {{ ($y == $year && $tab === 'social') ? 'active' : '' }}">
+                        {{ $y }} Sosial Şəbəkələr (Соц. сети)
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="excel-sheets-summary">
+                <span>Şirkət: <strong>{{ $totalCompanies }}</strong></span>
+                <span class="excel-stat-divider">|</span>
+                <span>Sətir: <strong>{{ $totalRows }}</strong></span>
+                @if($canEdit)
+                    <span class="excel-stat-divider">|</span>
+                    <span style="color:#6b7a70;">Sağ klik: sarı/qırmızı rəng</span>
+                @endif
             </div>
         </div>
-    @endif
+    </div>
 </div>
 
 {{-- RIGHT-CLICK CELL COLOR MENU --}}
@@ -545,19 +1048,19 @@
 
 {{-- MODAL: ADD PRICE ITEM --}}
 @if($canEdit)
-<div class="modal fade" id="addPriceItemModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('crm.competitors.storePriceItem') }}" class="modal-content">
+<div id="addPriceItemModal" class="comp-modal-backdrop" onclick="closeModalOnBackdrop(event, 'addPriceItemModal')">
+    <div class="comp-modal-dialog" role="dialog" aria-modal="true">
+        <form method="POST" action="{{ route('crm.competitors.storePriceItem') }}">
             @csrf
             <input type="hidden" name="year" value="{{ $year }}">
-            <div class="modal-header">
-                <h5 class="modal-title fw-bold">Yeni Şirkət / Oyun əlavə et</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <div class="comp-modal-header">
+                <h4 class="comp-modal-title">Yeni Şirkət / Oyun əlavə et ({{ $year }})</h4>
+                <button type="button" class="comp-modal-close" onclick="closeCompModal('addPriceItemModal')">&times;</button>
             </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Kateqoriya</label>
-                    <input type="text" name="category" class="form-control" list="priceCatList" value="Kvestlər" required>
+            <div class="comp-modal-body">
+                <div class="comp-field">
+                    <label>Kateqoriya</label>
+                    <input type="text" name="category" class="comp-input" list="priceCatList" value="Kvestlər" required>
                     <datalist id="priceCatList">
                         <option value="Kvestlər">
                         <option value="Kinoteatrlar">
@@ -572,41 +1075,43 @@
                         @endforeach
                     </datalist>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Şirkət adı</label>
-                    <input type="text" name="company_name" class="form-control" placeholder="Məs: Phobia games" required>
+                <div class="comp-field">
+                    <label>Şirkət adı</label>
+                    <input type="text" name="company_name" class="comp-input" placeholder="Məs: Phobia games" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Oyun / Xidmət adı</label>
-                    <input type="text" name="item_name" class="form-control" placeholder="Məs: Cinema (boş qala bilər)">
+                <div class="comp-field">
+                    <label>Oyun / Xidmət adı</label>
+                    <input type="text" name="item_name" class="comp-input" placeholder="Məs: Cinema (boş qala bilər)">
                 </div>
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="is_own" value="1" id="priceIsOwn">
-                    <label class="form-check-label" for="priceIsOwn">Öz brendimizdir (yaşıl vurğu)</label>
+                <div class="comp-field">
+                    <label class="comp-checkbox-label">
+                        <input type="checkbox" name="is_own" value="1">
+                        <span>Öz brendimizdir (yaşıl vurğu)</span>
+                    </label>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Ləğv et</button>
-                <button type="submit" class="btn btn-success fw-semibold">Əlavə et</button>
+            <div class="comp-modal-footer">
+                <button type="button" class="comp-btn-cancel" onclick="closeCompModal('addPriceItemModal')">Ləğv et</button>
+                <button type="submit" class="comp-btn-submit">Əlavə et</button>
             </div>
         </form>
     </div>
 </div>
 
 {{-- MODAL: ADD SOCIAL COMPANY --}}
-<div class="modal fade" id="addSocialCompanyModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('crm.competitors.storeSocialCompany') }}" class="modal-content">
+<div id="addSocialCompanyModal" class="comp-modal-backdrop" onclick="closeModalOnBackdrop(event, 'addSocialCompanyModal')">
+    <div class="comp-modal-dialog" role="dialog" aria-modal="true">
+        <form method="POST" action="{{ route('crm.competitors.storeSocialCompany') }}">
             @csrf
             <input type="hidden" name="year" value="{{ $year }}">
-            <div class="modal-header">
-                <h5 class="modal-title fw-bold">Yeni Şirkət əlavə et (Sosial Şəbəkələr)</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            <div class="comp-modal-header">
+                <h4 class="comp-modal-title">Yeni Şirkət əlavə et — Sosial ({{ $year }})</h4>
+                <button type="button" class="comp-modal-close" onclick="closeCompModal('addSocialCompanyModal')">&times;</button>
             </div>
-            <div class="modal-body">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Kateqoriya</label>
-                    <input type="text" name="category" class="form-control" list="socialCatList" value="Oyunlar" required>
+            <div class="comp-modal-body">
+                <div class="comp-field">
+                    <label>Kateqoriya</label>
+                    <input type="text" name="category" class="comp-input" list="socialCatList" value="Oyunlar" required>
                     <datalist id="socialCatList">
                         <option value="Oyunlar">
                         <option value="Kinoteatrlar">
@@ -621,31 +1126,32 @@
                         @endforeach
                     </datalist>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Şirkət adı</label>
-                    <input type="text" name="company_name" class="form-control" placeholder="Məs: Phobia" required>
+                <div class="comp-field">
+                    <label>Şirkət adı</label>
+                    <input type="text" name="company_name" class="comp-input" placeholder="Məs: Phobia" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Platformalar</label>
-                    <div class="d-flex flex-wrap gap-3">
+                <div class="comp-field">
+                    <label>Platformalar</label>
+                    <div class="comp-checkbox-row">
                         @foreach(['Instagram', 'Tik Tok', 'Facebook', 'Telegram', 'Sayt'] as $pl)
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="platforms[]" value="{{ $pl }}"
-                                       id="pl_{{ \Illuminate\Support\Str::slug($pl) }}"
+                            <label class="comp-checkbox-label">
+                                <input type="checkbox" name="platforms[]" value="{{ $pl }}"
                                        {{ in_array($pl, ['Instagram', 'Tik Tok', 'Facebook', 'Sayt']) ? 'checked' : '' }}>
-                                <label class="form-check-label" for="pl_{{ \Illuminate\Support\Str::slug($pl) }}">{{ $pl }}</label>
-                            </div>
+                                <span>{{ $pl }}</span>
+                            </label>
                         @endforeach
                     </div>
                 </div>
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" name="is_own" value="1" id="socialIsOwn">
-                    <label class="form-check-label" for="socialIsOwn">Öz brendimizdir (yaşıl vurğu)</label>
+                <div class="comp-field">
+                    <label class="comp-checkbox-label">
+                        <input type="checkbox" name="is_own" value="1">
+                        <span>Öz brendimizdir (yaşıl vurğu)</span>
+                    </label>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Ləğv et</button>
-                <button type="submit" class="btn btn-success fw-semibold">Əlavə et</button>
+            <div class="comp-modal-footer">
+                <button type="button" class="comp-btn-cancel" onclick="closeCompModal('addSocialCompanyModal')">Ləğv et</button>
+                <button type="submit" class="comp-btn-submit">Əlavə et</button>
             </div>
         </form>
     </div>
@@ -659,6 +1165,75 @@ const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute
 const activeYear = {{ (int)$year }};
 const canEditCompetitors = {{ $canEdit ? 'true' : 'false' }};
 let contextTargetCell = null;
+let toastTimer = null;
+
+function showExcelToast(msg) {
+    const t = document.getElementById('excelToast');
+    const m = document.getElementById('toastMessage');
+    if (!t || !m) return;
+    m.textContent = msg;
+    t.style.display = 'flex';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1800);
+}
+
+function openCompModal(id) {
+    const el = document.getElementById(id);
+    if (el) {
+        el.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closeCompModal(id) {
+    const el = document.getElementById(id);
+    if (el) {
+        el.classList.remove('is-open');
+        document.body.style.overflow = '';
+    }
+}
+
+function closeModalOnBackdrop(e, id) {
+    if (e.target && e.target.id === id) closeCompModal(id);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeCompModal('addPriceItemModal');
+        closeCompModal('addSocialCompanyModal');
+        const menu = document.getElementById('cellColorMenu');
+        if (menu) menu.style.display = 'none';
+    }
+});
+
+// Synchronized top horizontal scrollbar
+(function syncScrollbars() {
+    const topWrap = document.getElementById('topScrollWrap');
+    const topInner = document.getElementById('topScrollInner');
+    const mainWrap = document.getElementById('mainTableWrap');
+    const tbl = document.getElementById('competitorActiveTable');
+    if (!topWrap || !topInner || !mainWrap || !tbl) return;
+
+    function updateWidth() {
+        topInner.style.width = tbl.scrollWidth + 'px';
+    }
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+
+    let syncingTop = false, syncingMain = false;
+    topWrap.addEventListener('scroll', () => {
+        if (syncingMain) return;
+        syncingTop = true;
+        mainWrap.scrollLeft = topWrap.scrollLeft;
+        syncingTop = false;
+    });
+    mainWrap.addEventListener('scroll', () => {
+        if (syncingTop) return;
+        syncingMain = true;
+        topWrap.scrollLeft = mainWrap.scrollLeft;
+        syncingMain = false;
+    });
+})();
 
 function flashCell(el) {
     el.classList.add('saved-flash');
@@ -667,42 +1242,47 @@ function flashCell(el) {
 
 function savePriceCell(el) {
     if (!canEditCompetitors) return;
-    const payload = {
-        item_id: parseInt(el.dataset.itemId, 10),
-        year: activeYear,
-        month: parseInt(el.dataset.month, 10),
-        field: el.dataset.field,
-        value: el.innerText.trim()
-    };
-
     fetch("{{ route('crm.competitors.savePriceCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-    }).then(r => r.json()).then(d => { if (d.success) flashCell(el); });
+        body: JSON.stringify({
+            item_id: parseInt(el.dataset.itemId, 10),
+            year: activeYear,
+            month: parseInt(el.dataset.month, 10),
+            field: el.dataset.field,
+            value: el.innerText.trim()
+        })
+    }).then(r => r.json()).then(d => {
+        if (d.success) {
+            flashCell(el);
+            showExcelToast('Yadda saxlanıldı');
+        }
+    });
 }
 
 function saveSocialCell(el) {
     if (!canEditCompetitors) return;
-    const payload = {
-        account_id: parseInt(el.dataset.accountId, 10),
-        year: activeYear,
-        month: parseInt(el.dataset.month, 10),
-        field: 'value',
-        value: el.innerText.trim()
-    };
-
     fetch("{{ route('crm.competitors.saveSocialCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
-    }).then(r => r.json()).then(d => { if (d.success) flashCell(el); });
+        body: JSON.stringify({
+            account_id: parseInt(el.dataset.accountId, 10),
+            year: activeYear,
+            month: parseInt(el.dataset.month, 10),
+            field: 'value',
+            value: el.innerText.trim()
+        })
+    }).then(r => r.json()).then(d => {
+        if (d.success) {
+            flashCell(el);
+            showExcelToast('Yadda saxlanıldı');
+        }
+    });
 }
 
 function editSocialLink(accountId, currentUrl) {
     const newUrl = prompt('Profil / Sayt linkini daxil edin (silmək üçün boş saxlayın):', currentUrl || '');
     if (newUrl === null) return;
-
     fetch("{{ route('crm.competitors.saveSocialCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
@@ -716,7 +1296,7 @@ function openColorMenu(e, el) {
     contextTargetCell = el;
     const menu = document.getElementById('cellColorMenu');
     menu.style.display = 'block';
-    menu.style.left = Math.min(e.clientX, window.innerWidth - 190) + 'px';
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
     menu.style.top = Math.min(e.clientY, window.innerHeight - 130) + 'px';
 }
 
@@ -732,31 +1312,19 @@ function applyCellColor(color) {
     if (color === 'red') el.classList.add('cell-color-red');
     if (color === 'yellow') el.classList.add('cell-color-yellow');
 
-    if (el.dataset.type === 'price') {
-        fetch("{{ route('crm.competitors.savePriceCell') }}", {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-            body: JSON.stringify({
-                item_id: parseInt(el.dataset.itemId, 10),
-                year: activeYear,
-                month: parseInt(el.dataset.month, 10),
-                field: el.dataset.colorField,
-                value: color
-            })
-        });
-    } else {
-        fetch("{{ route('crm.competitors.saveSocialCell') }}", {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
-            body: JSON.stringify({
-                account_id: parseInt(el.dataset.accountId, 10),
-                year: activeYear,
-                month: parseInt(el.dataset.month, 10),
-                field: 'cell_color',
-                value: color
-            })
-        });
-    }
+    const url = el.dataset.type === 'price'
+        ? "{{ route('crm.competitors.savePriceCell') }}"
+        : "{{ route('crm.competitors.saveSocialCell') }}";
+
+    const payload = el.dataset.type === 'price'
+        ? { item_id: parseInt(el.dataset.itemId, 10), year: activeYear, month: parseInt(el.dataset.month, 10), field: el.dataset.colorField, value: color }
+        : { account_id: parseInt(el.dataset.accountId, 10), year: activeYear, month: parseInt(el.dataset.month, 10), field: 'cell_color', value: color };
+
+    fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
+    }).then(r => r.json()).then(d => { if (d.success) showExcelToast('Xana rəngi yeniləndi'); });
 }
 
 function deletePriceItem(id) {
@@ -777,7 +1345,7 @@ function deleteSocialAccount(id) {
 
 function filterCompetitorRows(query) {
     const q = query.trim().toLowerCase();
-    document.querySelectorAll('.excel-sheet-table tbody tr[data-search]').forEach(tr => {
+    document.querySelectorAll('#competitorActiveTable tbody tr[data-search]').forEach(tr => {
         tr.style.display = (!q || tr.dataset.search.includes(q)) ? '' : 'none';
     });
 }
