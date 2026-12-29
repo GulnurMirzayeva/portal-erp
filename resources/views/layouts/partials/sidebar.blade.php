@@ -179,6 +179,11 @@
                             <span class="sub-bullet"></span> İllik Trafik Müqayisəsi
                         </a>
                     </li>
+                    <li>
+                        <a href="{{ route('crm.competitors.index') }}" class="{{ request()->routeIs('crm.competitors.*') ? 'active' : '' }}">
+                            <span class="sub-bullet"></span> Rəqib Analizi
+                        </a>
+                    </li>
                 </ul>
             </li>
             @endcan
