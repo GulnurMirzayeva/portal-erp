@@ -145,11 +145,36 @@ class CompetitorAnalysisController extends Controller
             $val = null;
         }
 
+        // Yazılmış xana (mətn və ya rəng) sonradan dəyişdirilə bilməz
+        $pairMap = [
+            'weekday_price' => ['weekday_price', 'weekday_color'],
+            'weekday_color' => ['weekday_price', 'weekday_color'],
+            'weekend_price' => ['weekend_price', 'weekend_color'],
+            'weekend_color' => ['weekend_price', 'weekend_color'],
+            'promo_note'    => ['promo_note', 'promo_color'],
+            'promo_color'   => ['promo_note', 'promo_color'],
+        ];
+        [$textCol, $colorCol] = $pairMap[$validated['field']];
+        $hasExistingText = $record->exists && $record->{$textCol} !== null && trim((string)$record->{$textCol}) !== '';
+        $hasExistingColor = $record->exists && $record->{$colorCol} !== null && trim((string)$record->{$colorCol}) !== '';
+
+        if ($hasExistingText || $hasExistingColor) {
+            return response()->json([
+                'success' => false,
+                'locked' => true,
+                'message' => 'Yazılmış məlumatı redaktə etmək olmaz.',
+            ], 403);
+        }
+
+        if ($val === null) {
+            return response()->json(['success' => true, 'locked' => false]);
+        }
+
         $record->{$validated['field']} = $val;
         $record->updated_by = auth()->id();
         $record->save();
 
-        return response()->json(['success' => true]);
+        return response()->json(['success' => true, 'locked' => true]);
     }
 
     public function saveSocialCell(Request $request)
@@ -166,9 +191,19 @@ class CompetitorAnalysisController extends Controller
 
         if ($validated['field'] === 'profile_url') {
             $acc = CompetitorSocialAccount::findOrFail($validated['account_id']);
+            if ($acc->profile_url !== null && trim((string)$acc->profile_url) !== '') {
+                return response()->json([
+                    'success' => false,
+                    'locked' => true,
+                    'message' => 'Yazılmış linki dəyişdirmək olmaz.',
+                ], 403);
+            }
+            if ($val === null) {
+                return response()->json(['success' => true, 'locked' => false]);
+            }
             $acc->profile_url = $val;
             $acc->save();
-            return response()->json(['success' => true, 'profile_url' => $acc->profile_url]);
+            return response()->json(['success' => true, 'locked' => true, 'profile_url' => $acc->profile_url]);
         }
 
         $request->validate([
@@ -186,11 +221,26 @@ class CompetitorAnalysisController extends Controller
             $val = null;
         }
 
+        $hasExistingVal = $record->exists && $record->value !== null && trim((string)$record->value) !== '';
+        $hasExistingColor = $record->exists && $record->cell_color !== null && trim((string)$record->cell_color) !== '';
+
+        if ($hasExistingVal || $hasExistingColor) {
+            return response()->json([
+                'success' => false,
+                'locked' => true,
+                'message' => 'Yazılmış məlumatı redaktə etmək olmaz.',
+            ], 403);
+        }
+
+        if ($val === null) {
+            return response()->json(['success' => true, 'locked' => false]);
+        }
+
         $record->{$validated['field']} = $val;
         $record->updated_by = auth()->id();
         $record->save();
 
-        return response()->json(['success' => true]);
+        return response()->json(['success' => true, 'locked' => true]);
     }
 
     public function storePriceItem(Request $request)
@@ -220,7 +270,14 @@ class CompetitorAnalysisController extends Controller
 
     public function destroyPriceItem(int $id)
     {
-        CompetitorItem::findOrFail($id)->delete();
+        $item = CompetitorItem::findOrFail($id);
+        if ($item->prices()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Yazılmış məlumatı olan sətri silmək olmaz.',
+            ], 403);
+        }
+        $item->delete();
         return response()->json(['success' => true]);
     }
 
@@ -256,7 +313,14 @@ class CompetitorAnalysisController extends Controller
 
     public function destroySocialAccount(int $id)
     {
-        CompetitorSocialAccount::findOrFail($id)->delete();
+        $acc = CompetitorSocialAccount::findOrFail($id);
+        if ($acc->metrics()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Yazılmış məlumatı olan sətri silmək olmaz.',
+            ], 403);
+        }
+        $acc->delete();
         return response()->json(['success' => true]);
     }
 }

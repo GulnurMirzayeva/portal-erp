@@ -390,6 +390,9 @@
     td.excel-cell.saved-flash {
         background-color: #bbf7d0 !important;
     }
+    td.excel-cell.cell-locked {
+        cursor: default !important;
+    }
 
     /* Exact Excel highlight colors */
     td.cell-color-red {
@@ -764,11 +767,11 @@
         <div class="comp-pill-group">
             <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'prices']) }}"
                class="branch-pill {{ $tab === 'prices' ? 'active' : '' }}">
-                Qiymətlər (Цены)
+                Qiymətlər
             </a>
             <a href="{{ route('crm.competitors.index', ['year' => $year, 'tab' => 'social']) }}"
                class="branch-pill {{ $tab === 'social' ? 'active' : '' }}">
-                Sosial Şəbəkələr (Соц. сети)
+                Sosial Şəbəkələr
             </a>
         </div>
     </div>
@@ -783,7 +786,7 @@
                 <path d="M9 3v18"></path>
                 <path d="M15 3v18"></path>
             </svg>
-            <span>Rəqib Analizi — {{ $year }} {{ $tab === 'prices' ? 'Qiymətlər (Цены)' : 'Sosial Şəbəkələr (Соц. сети)' }}</span>
+            <span>Rəqib Analizi — {{ $year }} {{ $tab === 'prices' ? 'Qiymətlər' : 'Sosial Şəbəkələr' }}</span>
             <span class="excel-ribbon-badge">{{ $totalCompanies }} şirkət • {{ $totalRows }} sətir</span>
         </div>
 
@@ -861,8 +864,8 @@
                                         <td class="sticky-col-2">
                                             <div class="item-cell-inner">
                                                 <span>{{ $item->item_name ?? '—' }}</span>
-                                                @if($canEdit)
-                                                    <button type="button" class="del-row-btn" title="Sətri sil"
+                                                @if($canEdit && empty($entry['months']))
+                                                    <button type="button" class="del-row-btn" title="Boş sətri sil"
                                                             onclick="deletePriceItem({{ $item->id }})">&times;</button>
                                                 @endif
                                             </div>
@@ -874,34 +877,44 @@
                                                 $wdColor = $p && $p->weekday_color ? 'cell-color-' . $p->weekday_color : '';
                                                 $weColor = $p && $p->weekend_color ? 'cell-color-' . $p->weekend_color : '';
                                                 $prColor = $p && $p->promo_color ? 'cell-color-' . $p->promo_color : '';
+
+                                                $wdLocked = $p && (trim((string)($p->weekday_price ?? '')) !== '' || !empty($p->weekday_color));
+                                                $weLocked = $p && (trim((string)($p->weekend_price ?? '')) !== '' || !empty($p->weekend_color));
+                                                $prLocked = $p && (trim((string)($p->promo_note ?? '')) !== '' || !empty($p->promo_color));
                                             @endphp
-                                            <td class="excel-cell {{ $wdColor }}"
-                                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                                            <td class="excel-cell {{ $wdColor }} {{ $wdLocked ? 'cell-locked' : '' }}"
+                                                contenteditable="{{ ($canEdit && !$wdLocked) ? 'true' : 'false' }}"
+                                                data-locked="{{ $wdLocked ? '1' : '0' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
                                                 data-month="{{ $mNum }}"
                                                 data-field="weekday_price"
                                                 data-color-field="weekday_color"
+                                                title="{{ $wdLocked ? 'Yazılmış məlumat redaktə oluna bilməz' : '' }}"
                                                 onblur="savePriceCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $p->weekday_price ?? '' }}</td>
 
-                                            <td class="excel-cell {{ $weColor }}"
-                                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                                            <td class="excel-cell {{ $weColor }} {{ $weLocked ? 'cell-locked' : '' }}"
+                                                contenteditable="{{ ($canEdit && !$weLocked) ? 'true' : 'false' }}"
+                                                data-locked="{{ $weLocked ? '1' : '0' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
                                                 data-month="{{ $mNum }}"
                                                 data-field="weekend_price"
                                                 data-color-field="weekend_color"
+                                                title="{{ $weLocked ? 'Yazılmış məlumat redaktə oluna bilməz' : '' }}"
                                                 onblur="savePriceCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $p->weekend_price ?? '' }}</td>
 
-                                            <td class="excel-cell excel-cell-promo month-sep-right {{ $prColor }}"
-                                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                                            <td class="excel-cell excel-cell-promo month-sep-right {{ $prColor }} {{ $prLocked ? 'cell-locked' : '' }}"
+                                                contenteditable="{{ ($canEdit && !$prLocked) ? 'true' : 'false' }}"
+                                                data-locked="{{ $prLocked ? '1' : '0' }}"
                                                 data-type="price"
                                                 data-item-id="{{ $item->id }}"
                                                 data-month="{{ $mNum }}"
                                                 data-field="promo_note"
                                                 data-color-field="promo_color"
+                                                title="{{ $prLocked ? 'Yazılmış məlumat redaktə oluna bilməz' : '' }}"
                                                 onblur="savePriceCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $p->promo_note ?? '' }}</td>
                                         @endforeach
@@ -958,8 +971,8 @@
                                         <td class="sticky-col-2">
                                             <div class="item-cell-inner">
                                                 <span>{{ $acc->platform }}</span>
-                                                @if($canEdit)
-                                                    <button type="button" class="del-row-btn" title="Sətri sil"
+                                                @if($canEdit && empty($entry['months']))
+                                                    <button type="button" class="del-row-btn" title="Boş sətri sil"
                                                             onclick="deleteSocialAccount({{ $acc->id }})">&times;</button>
                                                 @endif
                                             </div>
@@ -967,10 +980,6 @@
                                         <td class="sticky-col-3">
                                             @if($acc->profile_url)
                                                 <a href="{{ $acc->profile_url }}" target="_blank" rel="noopener" class="comp-link-anchor">Link</a>
-                                                @if($canEdit)
-                                                    <button type="button" class="comp-link-btn" title="Linki dəyiş"
-                                                            onclick="editSocialLink({{ $acc->id }}, @js($acc->profile_url))">&#9998;</button>
-                                                @endif
                                             @else
                                                 @if($canEdit)
                                                     <button type="button" class="comp-link-btn" title="Link əlavə et"
@@ -985,14 +994,17 @@
                                             @php
                                                 $mRec = $entry['months'][$mNum] ?? null;
                                                 $cClass = $mRec && $mRec->cell_color ? 'cell-color-' . $mRec->cell_color : '';
+                                                $sLocked = $mRec && (trim((string)($mRec->value ?? '')) !== '' || !empty($mRec->cell_color));
                                             @endphp
-                                            <td class="excel-cell excel-cell-social {{ $cClass }}"
-                                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                                            <td class="excel-cell excel-cell-social {{ $cClass }} {{ $sLocked ? 'cell-locked' : '' }}"
+                                                contenteditable="{{ ($canEdit && !$sLocked) ? 'true' : 'false' }}"
+                                                data-locked="{{ $sLocked ? '1' : '0' }}"
                                                 data-type="social"
                                                 data-account-id="{{ $acc->id }}"
                                                 data-month="{{ $mNum }}"
                                                 data-field="value"
                                                 data-color-field="cell_color"
+                                                title="{{ $sLocked ? 'Yazılmış məlumat redaktə oluna bilməz' : '' }}"
                                                 onblur="saveSocialCell(this)"
                                                 oncontextmenu="openColorMenu(event, this)">{{ $mRec->value ?? '' }}</td>
                                         @endforeach
@@ -1017,11 +1029,11 @@
                 @foreach($availableYears as $y)
                     <a href="{{ route('crm.competitors.index', ['year' => $y, 'tab' => 'prices']) }}"
                        class="excel-tab {{ ($y == $year && $tab === 'prices') ? 'active' : '' }}">
-                        {{ $y }} Qiymətlər (Цены)
+                        {{ $y }} Qiymətlər
                     </a>
                     <a href="{{ route('crm.competitors.index', ['year' => $y, 'tab' => 'social']) }}"
                        class="excel-tab {{ ($y == $year && $tab === 'social') ? 'active' : '' }}">
-                        {{ $y }} Sosial Şəbəkələr (Соц. сети)
+                        {{ $y }} Sosial Şəbəkələr
                     </a>
                 @endforeach
             </div>
@@ -1240,8 +1252,18 @@ function flashCell(el) {
     setTimeout(() => el.classList.remove('saved-flash'), 450);
 }
 
+function lockCellEl(el) {
+    el.dataset.locked = '1';
+    el.contentEditable = 'false';
+    el.classList.add('cell-locked');
+    el.title = 'Yazılmış məlumat redaktə oluna bilməz';
+}
+
 function savePriceCell(el) {
-    if (!canEditCompetitors) return;
+    if (!canEditCompetitors || el.dataset.locked === '1') return;
+    const val = el.innerText.trim();
+    if (val === '') return;
+
     fetch("{{ route('crm.competitors.savePriceCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
@@ -1250,18 +1272,25 @@ function savePriceCell(el) {
             year: activeYear,
             month: parseInt(el.dataset.month, 10),
             field: el.dataset.field,
-            value: el.innerText.trim()
+            value: val
         })
     }).then(r => r.json()).then(d => {
         if (d.success) {
             flashCell(el);
+            if (d.locked) lockCellEl(el);
             showExcelToast('Yadda saxlanıldı');
+        } else if (d.message) {
+            alert(d.message);
+            location.reload();
         }
     });
 }
 
 function saveSocialCell(el) {
-    if (!canEditCompetitors) return;
+    if (!canEditCompetitors || el.dataset.locked === '1') return;
+    const val = el.innerText.trim();
+    if (val === '') return;
+
     fetch("{{ route('crm.competitors.saveSocialCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
@@ -1270,28 +1299,35 @@ function saveSocialCell(el) {
             year: activeYear,
             month: parseInt(el.dataset.month, 10),
             field: 'value',
-            value: el.innerText.trim()
+            value: val
         })
     }).then(r => r.json()).then(d => {
         if (d.success) {
             flashCell(el);
+            if (d.locked) lockCellEl(el);
             showExcelToast('Yadda saxlanıldı');
+        } else if (d.message) {
+            alert(d.message);
+            location.reload();
         }
     });
 }
 
 function editSocialLink(accountId, currentUrl) {
-    const newUrl = prompt('Profil / Sayt linkini daxil edin (silmək üçün boş saxlayın):', currentUrl || '');
-    if (newUrl === null) return;
+    const newUrl = prompt('Profil / Sayt linkini daxil edin (yazıldıqdan sonra dəyişdirilə bilməz):', currentUrl || '');
+    if (newUrl === null || newUrl.trim() === '') return;
     fetch("{{ route('crm.competitors.saveSocialCell') }}", {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
         body: JSON.stringify({ account_id: accountId, field: 'profile_url', value: newUrl.trim() })
-    }).then(r => r.json()).then(d => { if (d.success) location.reload(); });
+    }).then(r => r.json()).then(d => {
+        if (d.success) location.reload();
+        else if (d.message) alert(d.message);
+    });
 }
 
 function openColorMenu(e, el) {
-    if (!canEditCompetitors) return;
+    if (!canEditCompetitors || el.dataset.locked === '1') return;
     e.preventDefault();
     contextTargetCell = el;
     const menu = document.getElementById('cellColorMenu');
@@ -1306,11 +1342,9 @@ document.addEventListener('click', () => {
 });
 
 function applyCellColor(color) {
-    if (!contextTargetCell) return;
+    if (!contextTargetCell || contextTargetCell.dataset.locked === '1') return;
     const el = contextTargetCell;
-    el.classList.remove('cell-color-red', 'cell-color-yellow');
-    if (color === 'red') el.classList.add('cell-color-red');
-    if (color === 'yellow') el.classList.add('cell-color-yellow');
+    if (!color) return;
 
     const url = el.dataset.type === 'price'
         ? "{{ route('crm.competitors.savePriceCell') }}"
@@ -1324,7 +1358,17 @@ function applyCellColor(color) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
         body: JSON.stringify(payload)
-    }).then(r => r.json()).then(d => { if (d.success) showExcelToast('Xana rəngi yeniləndi'); });
+    }).then(r => r.json()).then(d => {
+        if (d.success) {
+            el.classList.remove('cell-color-red', 'cell-color-yellow');
+            if (color === 'red') el.classList.add('cell-color-red');
+            if (color === 'yellow') el.classList.add('cell-color-yellow');
+            if (d.locked) lockCellEl(el);
+            showExcelToast('Xana rəngi yadda saxlanıldı');
+        } else if (d.message) {
+            alert(d.message);
+        }
+    });
 }
 
 function deletePriceItem(id) {
