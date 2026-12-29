@@ -121,6 +121,7 @@ class CrmTrafficController extends Controller
                 'website_users' => $webUsers,
                 'website_visits' => $webVisits,
                 'notes' => $rec->notes ?? '',
+                'is_locked' => $rec ? $rec->isEditLocked() : false,
             ];
         }
 
@@ -166,6 +167,111 @@ class CrmTrafficController extends Controller
     }
 
     /**
+     * İllər üzrə Trafik və Sosial Media Müqayisəsi (6 İllik Müqayisə Diaqramı + Yekun Cədvəl).
+     */
+    public function yearly()
+    {
+        $aggregates = CrmTrafficStatistic::selectRaw('
+                year,
+                month,
+                COUNT(*) as days_count,
+                SUM(calls) as calls,
+                SUM(instagram_messages) as instagram_messages,
+                SUM(instagram_followers_new) as instagram_followers_new,
+                SUM(instagram_followers_lost) as instagram_followers_lost,
+                SUM(instagram_followers_net) as instagram_followers_net,
+                SUM(tiktok_followers_net) as tiktok_followers_net,
+                SUM(ABS(tiktok_followers_net)) as tiktok_abs_sum,
+                SUM(website_users) as website_users,
+                SUM(website_visits) as website_visits
+            ')
+            ->groupBy('year', 'month')
+            ->orderBy('year', 'asc')
+            ->orderBy('month', 'asc')
+            ->get();
+
+        $years = $aggregates->pluck('year')->map(fn($y) => (int)$y)->unique()->sort()->values()->all();
+        if (empty($years)) {
+            $years = [(int)Carbon::now()->year];
+        }
+
+        // Index aggregates by [year][month]
+        $byYearMonth = [];
+        foreach ($aggregates as $row) {
+            $byYearMonth[(int)$row->year][(int)$row->month] = $row;
+        }
+
+        $monthsAz = [
+            'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
+            'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr',
+        ];
+
+        $metrics = [
+            'calls',
+            'instagram_messages',
+            'instagram_followers_net',
+            'instagram_followers_new',
+            'tiktok_followers_net',
+            'website_users',
+            'website_visits',
+        ];
+
+        $seriesByMetric = [];
+        $yearlyTotals = [];
+
+        foreach ($metrics as $metric) {
+            $seriesByMetric[$metric] = [];
+            $yearlyTotals[$metric] = [];
+
+            foreach ($years as $year) {
+                $monthlyData = [];
+                $yearSum = 0;
+                $hasAnyMonth = false;
+
+                for ($m = 1; $m <= 12; $m++) {
+                    $rec = $byYearMonth[$year][$m] ?? null;
+                    if (!$rec) {
+                        $monthlyData[] = null;
+                        continue;
+                    }
+
+                    $val = null;
+                    if ($metric === 'instagram_followers_net') {
+                        if ((int)$rec->instagram_followers_new !== 0 || (int)$rec->instagram_followers_lost !== 0) {
+                            $val = (int)$rec->instagram_followers_net;
+                        }
+                    } elseif ($metric === 'tiktok_followers_net') {
+                        if ((int)$rec->tiktok_abs_sum !== 0) {
+                            $val = (int)$rec->tiktok_followers_net;
+                        }
+                    } else {
+                        $raw = (int)$rec->{$metric};
+                        if ($raw !== 0) {
+                            $val = $raw;
+                        }
+                    }
+
+                    $monthlyData[] = $val;
+                    if ($val !== null) {
+                        $yearSum += $val;
+                        $hasAnyMonth = true;
+                    }
+                }
+
+                $seriesByMetric[$metric][$year] = $monthlyData;
+                $yearlyTotals[$metric][$year] = $hasAnyMonth ? $yearSum : null;
+            }
+        }
+
+        return view('crm.traffic.yearly', [
+            'years' => $years,
+            'monthsAz' => $monthsAz,
+            'seriesByMetric' => $seriesByMetric,
+            'yearlyTotals' => $yearlyTotals,
+        ]);
+    }
+
+    /**
      * Bütün aylıq sətirləri toplu şəkildə yadda saxlayır (İstənilən seçilmiş ay üçün).
      */
     public function save(Request $request)
@@ -189,26 +295,54 @@ class CrmTrafficController extends Controller
 
         DB::beginTransaction();
         try {
+            $skippedLocked = 0;
+
             foreach ($validated['rows'] as $r) {
                 $day = (int)$r['day'];
                 $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
 
+                $existing = CrmTrafficStatistic::where('date', $dateStr)->first();
+                if ($existing && $existing->isEditLocked()) {
+                    $skippedLocked++;
+                    continue;
+                }
+
+                $instMsg = (int)($r['instagram_messages'] ?? 0);
                 $instNew = (int)($r['instagram_followers_new'] ?? 0);
                 $instLost = (int)($r['instagram_followers_lost'] ?? 0);
                 $instNet = $instNew - $instLost;
+                $calls = (int)($r['calls'] ?? 0);
+                $tiktok = (int)($r['tiktok_followers_net'] ?? 0);
+                $notes = isset($r['notes']) && trim((string)$r['notes']) !== '' ? trim((string)$r['notes']) : null;
+
+                $hasManualData = $instMsg !== 0
+                    || $instNew !== 0
+                    || $instLost !== 0
+                    || $calls !== 0
+                    || $tiktok !== 0
+                    || $notes !== null;
+
+                if (!$existing && !$hasManualData) {
+                    continue;
+                }
+
+                if ($existing && !$hasManualData && !$existing->hasManualData()) {
+                    continue;
+                }
 
                 $updateData = [
                     'year' => $year,
                     'month' => $month,
                     'day' => $day,
-                    'instagram_messages' => (int)($r['instagram_messages'] ?? 0),
+                    'instagram_messages' => $instMsg,
                     'instagram_followers_new' => $instNew,
                     'instagram_followers_lost' => $instLost,
                     'instagram_followers_net' => $instNet,
-                    'calls' => (int)($r['calls'] ?? 0),
-                    'tiktok_followers_net' => (int)($r['tiktok_followers_net'] ?? 0),
-                    'notes' => $r['notes'] ?? null,
+                    'calls' => $calls,
+                    'tiktok_followers_net' => $tiktok,
+                    'notes' => $notes,
                     'updated_by' => $userId,
+                    'manual_saved_at' => $hasManualData ? now() : null,
                 ];
 
                 CrmTrafficStatistic::updateOrCreate(
@@ -222,6 +356,7 @@ class CrmTrafficController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Gündəlik trafik və sosial media məlumatları uğurla yadda saxlanıldı.',
+                'skipped_locked' => $skippedLocked,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -264,12 +399,20 @@ class CrmTrafficController extends Controller
 
         $dt = Carbon::parse($dateStr);
         $record = CrmTrafficStatistic::firstOrNew(['date' => $dateStr]);
+
+        if ($record->exists && $record->isEditLocked()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bu günün məlumatları artıq kilidlənib və redaktə oluna bilməz.',
+            ], 403);
+        }
+
         $record->year = $dt->year;
         $record->month = $dt->month;
         $record->day = $dt->day;
 
         if ($field === 'notes') {
-            $record->notes = $value;
+            $record->notes = $value !== null && trim((string)$value) !== '' ? trim((string)$value) : null;
         } else {
             $record->{$field} = (int)$value;
         }
@@ -279,6 +422,7 @@ class CrmTrafficController extends Controller
         }
 
         $record->updated_by = auth()->id();
+        $record->manual_saved_at = $record->hasManualData() ? now() : null;
         $record->save();
 
         return response()->json([

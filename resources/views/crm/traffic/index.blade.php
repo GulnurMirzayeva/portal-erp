@@ -320,6 +320,12 @@
         background-color: #fef9c3 !important;
         font-weight: 700;
     }
+    .excel-cell-locked {
+        background-color: #f1f5f9 !important;
+        color: #64748b;
+        cursor: not-allowed !important;
+        padding: 6px 10px;
+    }
 
     .excel-cell-auto {
         background-color: #f8fafc !important;
@@ -555,31 +561,40 @@
                 </thead>
                 <tbody>
                     @foreach($dailyRows as $d => $row)
-                        <tr data-day="{{ $d }}" data-date="{{ $row['date'] }}" class="{{ $row['is_weekend'] ? 'weekend' : '' }}">
+                        @php $rowEditable = $canEdit && !$row['is_locked']; @endphp
+                        <tr data-day="{{ $d }}" data-date="{{ $row['date'] }}" data-locked="{{ $row['is_locked'] ? '1' : '0' }}" class="{{ $row['is_weekend'] ? 'weekend' : '' }}">
                             {{-- Day / Date --}}
                             <td>
                                 <strong>{{ $row['date_formatted'] }}</strong>
                                 <span class="text-muted font-size-11">({{ $row['day_name'] }})</span>
+                                @if($row['is_locked'])
+                                    <span class="ms-1 text-muted" title="Əvvəl yadda saxlanıldığı üçün redaktə kilidlənib" style="vertical-align: middle;">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                    </span>
+                                @endif
                             </td>
 
                             {{-- 1. Instagram Messages --}}
-                            <td class="excel-cell-edit"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }}"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="instagram_messages"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this)"
                                 onblur="onCellBlur(this)">{{ $row['instagram_messages'] }}</td>
 
                             {{-- 2. Instagram Followers New --}}
-                            <td class="excel-cell-edit"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }}"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="instagram_followers_new"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this); recalcRowNet(this);"
                                 onblur="onCellBlur(this)">{{ $row['instagram_followers_new'] }}</td>
 
                             {{-- 2. Instagram Followers Lost --}}
-                            <td class="excel-cell-edit"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }}"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="instagram_followers_lost"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this); recalcRowNet(this);"
                                 onblur="onCellBlur(this)">{{ $row['instagram_followers_lost'] }}</td>
 
@@ -589,16 +604,18 @@
                             </td>
 
                             {{-- 3. Calls --}}
-                            <td class="excel-cell-edit"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }}"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="calls"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this)"
                                 onblur="onCellBlur(this)">{{ $row['calls'] }}</td>
 
                             {{-- 4. TikTok Followers Net --}}
-                            <td class="excel-cell-edit fw-bold {{ $row['tiktok_followers_net'] > 0 ? 'badge-net-pos' : ($row['tiktok_followers_net'] < 0 ? 'badge-net-neg' : 'badge-net-zero') }}"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }} fw-bold {{ $row['tiktok_followers_net'] > 0 ? 'badge-net-pos' : ($row['tiktok_followers_net'] < 0 ? 'badge-net-neg' : 'badge-net-zero') }}"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="tiktok_followers_net"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this)"
                                 onblur="onCellBlur(this)">{{ $row['tiktok_followers_net'] }}</td>
 
@@ -617,9 +634,10 @@
                             </td>
 
                             {{-- Notes --}}
-                            <td class="excel-cell-edit text-start"
-                                contenteditable="{{ $canEdit ? 'true' : 'false' }}"
+                            <td class="{{ $rowEditable ? 'excel-cell-edit' : 'excel-cell-locked' }} text-start"
+                                contenteditable="{{ $rowEditable ? 'true' : 'false' }}"
                                 data-field="notes"
+                                @if($row['is_locked']) title="Redaktə kilidlənib" @endif
                                 oninput="markRowDirty(this)"
                                 onblur="onCellBlur(this)">{{ $row['notes'] }}</td>
                         </tr>
@@ -785,7 +803,7 @@ function markRowDirty(el) {
 // Recalculate row's Instagram net on typing
 function recalcRowNet(el) {
     const tr = el.closest('tr');
-    if (!tr) return;
+    if (!tr || tr.getAttribute('data-locked') === '1') return;
 
     const newCell = tr.querySelector('[data-field="instagram_followers_new"]');
     const lostCell = tr.querySelector('[data-field="instagram_followers_lost"]');
@@ -881,7 +899,7 @@ function onCellBlur(el) {
     recalcAllTotals();
 
     const tr = el.closest('tr');
-    if (!tr) return;
+    if (!tr || tr.getAttribute('data-locked') === '1') return;
 
     const dateStr = tr.getAttribute('data-date');
     const field = el.getAttribute('data-field');
@@ -909,6 +927,9 @@ function onCellBlur(el) {
     .then(data => {
         if (data.success) {
             el.classList.remove('dirty');
+        } else if (data.message) {
+            alert(data.message);
+            window.location.reload();
         }
     })
     .catch(err => {
@@ -929,6 +950,8 @@ function saveAllTrafficData() {
 
     const rows = [];
     document.querySelectorAll('#dailyTrafficTable tbody tr').forEach(tr => {
+        if (tr.getAttribute('data-locked') === '1') return;
+
         const day = parseInt(tr.getAttribute('data-day'), 10);
         const msg = parseInt(tr.querySelector('[data-field="instagram_messages"]')?.innerText.replace(/[^0-9-]/g, '') || '0', 10);
         const nw = parseInt(tr.querySelector('[data-field="instagram_followers_new"]')?.innerText.replace(/[^0-9-]/g, '') || '0', 10);

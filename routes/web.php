@@ -128,6 +128,7 @@ Route::middleware('auth')->group(function () {
 
         // Trafik və Sosial Media (6 Qrafik və Gündəlik Qeydiyyat)
         Route::get('/crm/traffic', [CrmTrafficController::class, 'index'])->name('crm.traffic.index');
+        Route::get('/crm/traffic/yearly', [CrmTrafficController::class, 'yearly'])->name('crm.traffic.yearly');
         Route::post('/crm/traffic/save', [CrmTrafficController::class, 'save'])
             ->middleware('permission:crm.edit')
             ->name('crm.traffic.save');

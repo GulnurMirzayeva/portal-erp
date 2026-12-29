@@ -170,8 +170,13 @@
                         </a>
                     </li>
                     <li>
-                        <a href="{{ route('crm.traffic.index') }}" class="{{ request()->routeIs('crm.traffic.*') ? 'active' : '' }}">
+                        <a href="{{ route('crm.traffic.index') }}" class="{{ request()->routeIs('crm.traffic.index') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Trafik və Sosial Media
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{{ route('crm.traffic.yearly') }}" class="{{ request()->routeIs('crm.traffic.yearly') ? 'active' : '' }}">
+                            <span class="sub-bullet"></span> İllik Trafik Müqayisəsi
                         </a>
                     </li>
                 </ul>
