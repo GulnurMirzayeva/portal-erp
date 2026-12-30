@@ -33,9 +33,7 @@ class HrStaffingReportController extends Controller
         $user = $request->user();
         $report = $this->reportService->buildReport($user, $year, $month);
 
-        $canEditPlan = $user->hasAnyRole(['Admin', 'Owner', 'Director', 'HR'])
-            || $user->can('employees.edit')
-            || $user->can('staffing.manage');
+        $canEditPlan = $user->can('employees.edit') || $user->can('staffing.manage');
 
         $years = range($now->year - 2, $now->year + 1);
 
@@ -52,7 +50,7 @@ class HrStaffingReportController extends Controller
     public function savePlan(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if (!$user->hasAnyRole(['Admin', 'Owner', 'Director', 'HR']) && !$user->can('employees.edit') && !$user->can('staffing.manage')) {
+        if (!$user->can('employees.edit') && !$user->can('staffing.manage')) {
             abort(403);
         }
 

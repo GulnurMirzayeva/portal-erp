@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -15,53 +16,88 @@ class RoleSeeder extends Seeder
     {
         $allPermissions = Permission::all();
 
-        // 0. Admin (köhnə super-admin rolu — geriyə uyğunluq üçün saxlanır)
-        $adminRole = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
-        $adminRole->syncPermissions($allPermissions);
-
-        // 1. Owner (Sahibkar): Hər şey, o cümlədən tariflər, ştat cədvəli və tənzimləmələr
+        // 1. Owner (Sahibkar — tam məhdudiyyətsiz çıxış, Gate::before ilə də qorunur)
         $ownerRole = Role::firstOrCreate(['name' => 'Owner', 'guard_name' => 'web']);
         $ownerRole->syncPermissions($allPermissions);
 
-        // 2. Director (Direktor): Bütün filiallar və məbləğlər, dövr təsdiqi, tabel düzəlişi, ştat cədvəli
+        // Köhnə Admin rolundan istifadəçiləri Owner-ə keçir və Admin rolunu sil
+        $legacyAdmin = Role::where('name', 'Admin')->where('guard_name', 'web')->first();
+        if ($legacyAdmin) {
+            foreach (User::role('Admin')->get() as $u) {
+                $u->syncRoles(['Owner']);
+            }
+            $legacyAdmin->delete();
+        }
+
+        // 2. Director (Direktor — bütün bölmələrə YALNIZ BAXIŞ / view + export)
         $directorPermissions = Permission::whereIn('name', [
             'dashboard.view',
+            'branches.view',
+            'games.view',
+            'staffing.view',
             'accounting.view', 'accounting.export',
             'expenses.view', 'expenses.export',
             'expense-classifications.view',
             'crm.view', 'crm.export',
+            'crm.overview.view',
+            'crm.inquiries.view',
+            'crm.traffic.view',
+            'crm.yearly.view',
+            'crm.competitors.view',
             'users.view',
             'employees.view',
             'worker-types.view',
             'worker-time-types.view',
-            'tabel.view', 'tabel.edit',
+            'tabel.view',
             'structure.view',
             'hr-documents.view',
             'attendance.view', 'attendance.export',
-            'branches.view',
-            'games.view',
-            'staffing.manage',
-            'schedule.view', 'schedule.edit',
-            'explanations.review',
-            'payroll.view', 'payroll.approve', 'payroll.export',
-            'bonuses.propose', 'bonuses.approve',
+            'attendance.settings.view',
+            'schedule.view',
+            'payroll.view', 'payroll.export',
             'audit.view',
         ])->get();
         $directorRole = Role::firstOrCreate(['name' => 'Director', 'guard_name' => 'web']);
         $directorRole->syncPermissions($directorPermissions);
 
-        // 3. HR: Yalnız öz filialları (3–4 filial), işə qəbul, məzuniyyət və işdən çıxma qərarları
+        // 3. Director Manager (hələlik heç bir icazə verilmir)
+        $directorManagerRole = Role::firstOrCreate(['name' => 'Director Manager', 'guard_name' => 'web']);
+        $directorManagerRole->syncPermissions([]);
+
+        // 4. MarketingSupport (köhnə CRM — yalnız Müraciət Statistikası və Trafik tam icazə)
+        $marketingSupportPermissions = Permission::whereIn('name', [
+            'crm.inquiries.view', 'crm.inquiries.edit', 'crm.inquiries.delete',
+            'crm.traffic.view', 'crm.traffic.edit',
+        ])->get();
+        $marketingSupportRole = Role::firstOrCreate(['name' => 'MarketingSupport', 'guard_name' => 'web']);
+        $marketingSupportRole->syncPermissions($marketingSupportPermissions);
+
+        // Köhnə CRM rolundan istifadəçiləri MarketingSupport-a keçir və CRM rolunu sil
+        $legacyCrm = Role::where('name', 'CRM')->where('guard_name', 'web')->first();
+        if ($legacyCrm) {
+            foreach (User::role('CRM')->get() as $u) {
+                $u->syncRoles(['MarketingSupport']);
+            }
+            $legacyCrm->delete();
+        }
+
+        // 5. Marketing (hələlik heç bir icazə verilmir)
+        $marketingRole = Role::firstOrCreate(['name' => 'Marketing', 'guard_name' => 'web']);
+        $marketingRole->syncPermissions([]);
+
+        // 6. HR: Filiallar (view), Ştat cədvəli (tam), Davamiyyət (baxış, tənzimləməsiz), HR/İşçilər (bütün alt bölmələr tam)
         $hrPermissions = Permission::whereIn('name', [
-            'dashboard.view',
             'branches.view',
-            'structure.view',
-            'employees.view', 'employees.create', 'employees.edit',
-            'worker-types.view', 'worker-types.edit',
-            'worker-time-types.view', 'worker-time-types.create', 'worker-time-types.edit',
-            'schedule.view',
-            'tabel.view', 'tabel.edit',
+            'games.view',
+            'staffing.view', 'staffing.manage',
             'attendance.view', 'attendance.export',
+            'structure.view',
+            'employees.view', 'employees.create', 'employees.edit', 'employees.delete',
+            'worker-types.view', 'worker-types.create', 'worker-types.edit', 'worker-types.delete',
+            'worker-time-types.view', 'worker-time-types.create', 'worker-time-types.edit', 'worker-time-types.delete',
+            'tabel.view', 'tabel.edit',
             'hr-documents.view', 'hr-documents.create', 'hr-documents.edit',
+            'schedule.view', 'schedule.edit',
             'explanations.review',
             'vacations.request', 'vacations.decide',
             'offboarding.request', 'offboarding.decide',
@@ -69,9 +105,17 @@ class RoleSeeder extends Seeder
         $hrRole = Role::firstOrCreate(['name' => 'HR', 'guard_name' => 'web']);
         $hrRole->syncPermissions($hrPermissions);
 
-        // 4. Curator (Kurator): Öz filialları, qrafik, izahatların yoxlanması, bonus təklifi
+        // 7. Accountant (Mühasib): Mühasibatlıq bölməsi tam icazə
+        $accountantPermissions = Permission::where(function ($q) {
+            $q->where('name', 'like', 'accounting.%')
+              ->orWhere('name', 'like', 'expenses.%')
+              ->orWhere('name', 'like', 'expense-classifications.%');
+        })->get();
+        $accountantRole = Role::firstOrCreate(['name' => 'Accountant', 'guard_name' => 'web']);
+        $accountantRole->syncPermissions($accountantPermissions);
+
+        // Digər daxili rollar (gələcək filial/işçi girişləri üçün qorunur)
         $curatorPermissions = Permission::whereIn('name', [
-            'dashboard.view',
             'branches.view',
             'games.view',
             'structure.view',
@@ -89,7 +133,6 @@ class RoleSeeder extends Seeder
         $curatorRole = Role::firstOrCreate(['name' => 'Curator', 'guard_name' => 'web']);
         $curatorRole->syncPermissions($curatorPermissions);
 
-        // 5. BranchAdmin (Filial admini): Öz filialı, BAŞQALARININ ƏMƏKHAQQISI OLMADAN
         $branchAdminPermissions = Permission::whereIn('name', [
             'branches.view',
             'games.view', 'games.manage', 'games.maintenance',
@@ -109,7 +152,6 @@ class RoleSeeder extends Seeder
         $branchAdminRole = Role::firstOrCreate(['name' => 'BranchAdmin', 'guard_name' => 'web']);
         $branchAdminRole->syncPermissions($branchAdminPermissions);
 
-        // 6. Technician (Texnik): Oyunlar və texniki hissə (nasazlıq və təmir qeydi)
         $technicianPermissions = Permission::whereIn('name', [
             'branches.view',
             'games.view', 'games.maintenance',
@@ -120,26 +162,6 @@ class RoleSeeder extends Seeder
         $technicianRole = Role::firstOrCreate(['name' => 'Technician', 'guard_name' => 'web']);
         $technicianRole->syncPermissions($technicianPermissions);
 
-        // 7. Accountant (Mühasib): Bütün hesablamalar, ödənişlər, avanslar, ixrac + mövcud mühasibatlıq
-        $accountantPermissions = Permission::where(function ($q) {
-            $q->where('name', 'dashboard.view')
-              ->orWhere('name', 'like', 'accounting.%')
-              ->orWhere('name', 'like', 'expenses.%')
-              ->orWhere('name', 'like', 'expense-classifications.%')
-              ->orWhereIn('name', [
-                  'branches.view',
-                  'employees.view',
-                  'tabel.view',
-                  'payroll.view',
-                  'payroll.pay',
-                  'payroll.export',
-                  'advances.manage',
-              ]);
-        })->get();
-        $accountantRole = Role::firstOrCreate(['name' => 'Accountant', 'guard_name' => 'web']);
-        $accountantRole->syncPermissions($accountantPermissions);
-
-        // 8. Staff (Aktyor / Resepşn): Yalnız öz məlumatları, QR giriş/çıxış, öz tabeli, öz hesablamaları, ərizələr
         $staffPermissions = Permission::whereIn('name', [
             'qr.scan',
             'cabinet.view',
@@ -149,16 +171,5 @@ class RoleSeeder extends Seeder
         ])->get();
         $staffRole = Role::firstOrCreate(['name' => 'Staff', 'guard_name' => 'web']);
         $staffRole->syncPermissions($staffPermissions);
-
-        // Mövcud əlavə köməkçi rollar qorunur
-        $crmPermissions = Permission::where(function ($q) {
-            $q->where('name', 'dashboard.view')
-              ->orWhere('name', 'like', 'crm.%');
-        })->get();
-        $crmRole = Role::firstOrCreate(['name' => 'CRM', 'guard_name' => 'web']);
-        $crmRole->syncPermissions($crmPermissions);
-
-        Role::firstOrCreate(['name' => 'Marketing', 'guard_name' => 'web']);
-        Role::firstOrCreate(['name' => 'Director Manager', 'guard_name' => 'web']);
     }
 }

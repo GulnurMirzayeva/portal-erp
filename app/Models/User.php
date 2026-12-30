@@ -18,9 +18,9 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasRoles;
 
     public const GLOBAL_BRANCH_ROLES = [
-        'Admin',
         'Owner',
         'Director',
+        'HR',
         'Accountant',
         'Technician',
     ];
@@ -107,6 +107,36 @@ class User extends Authenticatable
     public function canViewOthersPayroll(): bool
     {
         return $this->can('payroll.view');
+    }
+
+    /**
+     * İstifadəçinin girişdən sonra yönləndiriləcəyi ilk icazəli səhifə.
+     */
+    public function homeRoute(): string
+    {
+        if ($this->can('dashboard.view')) {
+            return route('dashboard');
+        }
+        if ($this->can('crm.inquiries.view') || $this->can('crm.view')) {
+            return route('crm.inquiries.index');
+        }
+        if ($this->can('accounting.view')) {
+            return route('accounting.index');
+        }
+        if ($this->can('expenses.view')) {
+            return route('expenses.index');
+        }
+        if ($this->can('employees.view')) {
+            return route('employees.index');
+        }
+        if ($this->can('branches.view')) {
+            return route('branches.index');
+        }
+        if ($this->can('attendance.view')) {
+            return route('attendance.index');
+        }
+
+        return route('no-access');
     }
 
     /**

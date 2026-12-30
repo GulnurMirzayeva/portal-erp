@@ -21,7 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::before(function ($user, $ability) {
-            if ($user->hasRole('Admin') || strtolower((string) $user->email) === 'admin@portal.land') {
+            if ($user->hasRole('Owner') || strtolower((string) $user->email) === 'owner@portal.land') {
                 return true;
             }
 

@@ -152,7 +152,7 @@ class CrmTrafficController extends Controller
         ];
 
         $apiConnected = ($registeredUsersData['connected'] ?? false) || ($apiTraffic['connected'] ?? false);
-        $canEdit = auth()->check() && auth()->user()->can('crm.edit');
+        $canEdit = auth()->check() && auth()->user()->can('crm.traffic.edit');
 
         return view('crm.traffic.index', [
             'filterMonth' => $filterMonth,

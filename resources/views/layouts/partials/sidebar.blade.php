@@ -1,7 +1,7 @@
 <aside class="vertical-menu" id="vertical-menu">
     {{-- Brand Logo --}}
     <div class="navbar-brand-box">
-        <a href="{{ auth()->user()->can('dashboard.view') ? route('dashboard') : (auth()->user()->can('attendance.view') ? route('attendance.index') : '#') }}" class="logo logo-dark">
+        <a href="{{ auth()->user()->homeRoute() }}" class="logo logo-dark">
             <span class="logo-sm">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="brand-icon">
                     <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -60,8 +60,8 @@
             </li>
             @endcan
 
-            {{-- Ştat Cədvəli (TT §3.1 — Sahibkar / Direktor) --}}
-            @can('staffing.manage')
+            {{-- Ştat Cədvəli --}}
+            @can('staffing.view')
             <li class="{{ request()->routeIs('staffing.*') ? 'mm-active' : '' }}">
                 <a href="{{ route('staffing.index') }}" class="waves-effect {{ request()->routeIs('staffing.*') ? 'active' : '' }}" title="Ştat cədvəli">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="menu-icon">
@@ -141,7 +141,7 @@
             @endcanany
 
             {{-- CRM --}}
-            @can('crm.view')
+            @canany(['crm.overview.view', 'crm.inquiries.view', 'crm.traffic.view', 'crm.yearly.view', 'crm.competitors.view'])
             @php
                 $isCrmActive = request()->routeIs('crm.*');
             @endphp
@@ -159,39 +159,47 @@
                     </span>
                 </a>
                 <ul class="sub-menu {{ $isCrmActive ? 'show' : '' }}" id="menuCrm">
+                    @can('crm.inquiries.view')
                     <li>
                         <a href="{{ route('crm.inquiries.index') }}" class="{{ request()->routeIs('crm.inquiries.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Müraciət Statistikası
                         </a>
                     </li>
+                    @endcan
+                    @can('crm.overview.view')
                     <li>
                         <a href="{{ route('crm.index') }}" class="{{ request()->routeIs('crm.index') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Ümumi Statistika
                         </a>
                     </li>
+                    @endcan
+                    @can('crm.traffic.view')
                     <li>
                         <a href="{{ route('crm.traffic.index') }}" class="{{ request()->routeIs('crm.traffic.index') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Trafik və Sosial Media
                         </a>
                     </li>
-                    @if(auth()->user()->hasAnyRole(['Admin', 'Owner', 'Director']))
+                    @endcan
+                    @can('crm.yearly.view')
                     <li>
                         <a href="{{ route('crm.traffic.yearly') }}" class="{{ request()->routeIs('crm.traffic.yearly') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> İllik Trafik Müqayisəsi
                         </a>
                     </li>
+                    @endcan
+                    @can('crm.competitors.view')
                     <li>
                         <a href="{{ route('crm.competitors.index') }}" class="{{ request()->routeIs('crm.competitors.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Rəqib Analizi
                         </a>
                     </li>
-                    @endif
+                    @endcan
                 </ul>
             </li>
-            @endcan
+            @endcanany
 
             {{-- Davamiyyət (QR Giriş-Çıxış) --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('attendance.view'))
+            @can('attendance.view')
             @php
                 $isAttendanceActive = request()->routeIs('attendance.*');
             @endphp
@@ -230,17 +238,19 @@
                             <span class="sub-bullet"></span> İşçilər & PIN Kodlar
                         </a>
                     </li>
+                    @can('attendance.settings.view')
                     <li>
                         <a href="{{ route('attendance.settings') }}" class="{{ request()->routeIs('attendance.settings') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Tənzimləmələr
                         </a>
                     </li>
+                    @endcan
                 </ul>
             </li>
-            @endif
+            @endcan
 
             {{-- HR / İşçilər Modulu --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Owner', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view') || auth()->user()->can('hr-documents.view'))
+            @canany(['worker-types.view', 'worker-time-types.view', 'tabel.view', 'structure.view', 'employees.view', 'hr-documents.view'])
             @php
                 $isEmployeesSubActive = request()->routeIs('employees.*') || request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*');
                 $isDocumentsSubActive = request()->routeIs('hr-documents.*');
@@ -344,7 +354,7 @@
                     </li>
                 </ul>
             </li>
-            @endif
+            @endcanany
         </ul>
     </div>
 </aside>

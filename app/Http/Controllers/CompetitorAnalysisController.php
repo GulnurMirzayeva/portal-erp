@@ -109,7 +109,7 @@ class CompetitorAnalysisController extends Controller
 
         $priceCategories = array_keys($priceGroups);
         $socialCategories = array_keys($socialGroups);
-        $canEdit = auth()->check() && auth()->user()->can('crm.edit');
+        $canEdit = auth()->check() && auth()->user()->can('crm.competitors.edit');
 
         return view('crm.competitors.index', [
             'year' => $year,

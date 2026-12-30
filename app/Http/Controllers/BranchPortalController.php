@@ -96,7 +96,7 @@ class BranchPortalController extends Controller
             'cards' => $cards,
             'search' => $search,
             'brand' => $brand,
-            'canManageBranches' => $user->can('branches.manage') || $user->hasAnyRole(['Admin', 'Owner']),
+            'canManageBranches' => $user->can('branches.manage'),
         ]);
     }
 
@@ -115,7 +115,7 @@ class BranchPortalController extends Controller
             $activeTab = array_key_first($visibleTabs) ?? 'games';
         }
 
-        $canManagePassport = $user->can('branches.manage') || $user->hasAnyRole(['Admin', 'Owner', 'Director']);
+        $canManagePassport = $user->can('branches.manage');
 
         $hrUsers = $canManagePassport
             ? User::where('is_active', true)->orderBy('name')->get(['id', 'name'])
@@ -183,8 +183,8 @@ class BranchPortalController extends Controller
             'visibleTabs' => $visibleTabs,
             'activeTab' => $activeTab,
             'canManagePassport' => $canManagePassport,
-            'canManageGames' => $user->can('games.manage') || $user->hasAnyRole(['Admin', 'Owner', 'Director', 'BranchAdmin']),
-            'canLogMaintenance' => $user->can('games.maintenance') || $user->hasAnyRole(['Admin', 'Owner', 'BranchAdmin', 'Technician']),
+            'canManageGames' => $user->can('games.manage'),
+            'canLogMaintenance' => $user->can('games.maintenance'),
             'gamesList' => $gamesList,
             'structureData' => $structureData,
             'selectedDate' => $selectedDate,
@@ -199,7 +199,7 @@ class BranchPortalController extends Controller
     public function updatePassport(Request $request, AttendanceBranch $branch): RedirectResponse
     {
         $user = $request->user();
-        if (!$user->can('branches.manage') && !$user->hasAnyRole(['Admin', 'Owner', 'Director'])) {
+        if (!$user->can('branches.manage')) {
             abort(403);
         }
 
@@ -233,7 +233,7 @@ class BranchPortalController extends Controller
      */
     public function syncFromPortal(Request $request): RedirectResponse
     {
-        if (!$request->user()->can('branches.manage') && !$request->user()->hasAnyRole(['Admin', 'Owner'])) {
+        if (!$request->user()->can('branches.manage')) {
             abort(403);
         }
 

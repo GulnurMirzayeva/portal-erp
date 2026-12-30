@@ -258,7 +258,7 @@
 
 @section('content')
 @php
-    $canEdit = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('tabel.edit');
+    $canEdit = auth()->user()->can('tabel.edit');
     $branchIdForSave = is_int($selectedBranchId) ? $selectedBranchId : null;
 @endphp
 

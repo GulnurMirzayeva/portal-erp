@@ -37,11 +37,7 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
 
-            if (!$user->can('dashboard.view') && $user->can('attendance.view')) {
-                return redirect()->route('attendance.index');
-            }
-
-            return redirect()->intended('/dashboard');
+            return redirect()->to($user->homeRoute());
         }
 
         return back()->withErrors([

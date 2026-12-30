@@ -186,6 +186,7 @@
                     </form>
 
                     {{-- Yeni Təsnifat Əlavə Et Düyməsi --}}
+                    @can('expense-classifications.create')
                     <a href="{{ route('expense-classifications.create') }}"
                        class="btn btn-sm d-inline-flex align-items-center gap-1.5 px-3 fw-semibold text-white shadow-sm"
                        style="background-color: var(--erp-primary, #107c41); height: 32px; font-size: 12px; border-radius: 6px;">
@@ -195,6 +196,7 @@
                         </svg>
                         <span>Yeni Təsnifat Əlavə Et</span>
                     </a>
+                    @endcan
                 </div>
             </div>
 
@@ -207,7 +209,9 @@
                             <th>Təsnifat Adı</th>
                             <th style="width: 100px;" class="text-center">Sıralama</th>
                             <th style="width: 130px;" class="text-center">Status</th>
+                            @canany(['expense-classifications.edit', 'expense-classifications.delete'])
                             <th style="width: 170px;" class="text-center">Əməliyyatlar</th>
+                            @endcanany
                         </tr>
                     </thead>
                     <tbody>
@@ -230,20 +234,22 @@
                                     </span>
                                 </td>
 
-                                {{-- 4. Status (Klikləyərək tez dəyişdirilə bilər) --}}
+                                {{-- 4. Status --}}
                                 <td class="text-center">
-                                    <span class="{{ $item->is_active ? 'badge-status-active' : 'badge-status-inactive' }} status-toggle-btn"
+                                    <span class="{{ $item->is_active ? 'badge-status-active' : 'badge-status-inactive' }} {{ auth()->user()->can('expense-classifications.edit') ? 'status-toggle-btn' : '' }}"
                                           data-id="{{ $item->id }}"
-                                          title="Statusu dəyişmək üçün klikləyin">
+                                          title="{{ auth()->user()->can('expense-classifications.edit') ? 'Statusu dəyişmək üçün klikləyin' : '' }}">
                                         <span style="font-size: 8px;">●</span>
                                         <span class="status-text">{{ $item->is_active ? 'Aktiv' : 'Deaktiv' }}</span>
                                     </span>
                                 </td>
 
                                 {{-- 5. Əməliyyatlar (Düzəliş et və Sil) --}}
+                                @canany(['expense-classifications.edit', 'expense-classifications.delete'])
                                 <td class="text-center">
                                     <div class="d-inline-flex align-items-center gap-1.5">
                                         {{-- Düzəliş Et --}}
+                                        @can('expense-classifications.edit')
                                         <a href="{{ route('expense-classifications.edit', $item->id) }}"
                                            class="btn-table-action btn-edit-action"
                                            title="Təsnifata düzəliş et">
@@ -253,8 +259,10 @@
                                             </svg>
                                             <span>Düzəliş et</span>
                                         </a>
+                                        @endcan
 
                                         {{-- Sil --}}
+                                        @can('expense-classifications.delete')
                                         <form action="{{ route('expense-classifications.destroy', $item->id) }}"
                                               method="POST"
                                               class="d-inline m-0"
@@ -271,8 +279,10 @@
                                                 <span>Sil</span>
                                             </button>
                                         </form>
+                                        @endcan
                                     </div>
                                 </td>
+                                @endcanany
                             </tr>
                         @empty
                             <tr>

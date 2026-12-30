@@ -668,7 +668,7 @@
             </div>
         </div>
         <div class="d-flex gap-2">
-            @if(auth()->user()->hasRole('Admin') || auth()->user()->can('attendance.manage-branches'))
+            @if(auth()->user()->can('attendance.manage-branches'))
             <button type="button" class="att-btn att-btn-primary shadow-sm" id="btnOpenCreateBranch">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 Yeni Filial / QR Əlavə Et
@@ -775,7 +775,7 @@
 
                     {{-- 2. Köməkçi Düymələr: Redaktə | Mobil Sınaq | Sil --}}
                     <div class="card-secondary-row">
-                        @if(auth()->user()->hasRole('Admin') || auth()->user()->can('attendance.manage-branches'))
+                        @if(auth()->user()->can('attendance.manage-branches'))
                         <button type="button" class="btn-sub-action btn-sub-edit btn-edit-branch"
                             data-id="{{ $b->id }}"
                             data-name="{{ $b->name }}"
@@ -796,7 +796,7 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                         </a>
 
-                        @if(auth()->user()->hasRole('Admin') || auth()->user()->can('attendance.manage-branches'))
+                        @if(auth()->user()->can('attendance.manage-branches'))
                         <button type="button" class="btn-sub-action btn-sub-delete btn-delete-branch"
                             data-id="{{ $b->id }}"
                             data-name="{{ $b->name }}"

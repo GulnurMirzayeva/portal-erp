@@ -81,8 +81,7 @@ class EmployeeController extends Controller
         $vacationBalance = $employee->getVacationBalance();
         $recentDocuments = $employee->hrDocuments()->limit(10)->get();
 
-        $canEdit = auth()->user()?->hasAnyRole(['Admin', 'HR'])
-            || auth()->user()?->can('employees.edit');
+        $canEdit = (bool) auth()->user()?->can('employees.edit');
 
         return view('employees.show', [
             'employee' => $employee,

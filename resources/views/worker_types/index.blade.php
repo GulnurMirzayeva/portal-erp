@@ -634,7 +634,7 @@
             </div>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            @if(auth()->user()->hasRole('Admin') || auth()->user()->can('worker-types.create'))
+            @if(auth()->user()->can('worker-types.create'))
                 <form action="{{ route('worker-types.seed-defaults') }}" method="POST" class="m-0">
                     @csrf
                     <button type="submit" class="att-btn att-btn-outline att-btn-sm" title="Çatışmayan standart tipləri və ilkin xalları əlavə et">
@@ -862,7 +862,7 @@
                                         <span class="rule-chip">Əvəz gedir</span>
                                     @endif
                                 </div>
-                                @php $canTogglePolicy = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('worker-types.edit'); @endphp
+                                @php $canTogglePolicy = auth()->user()->can('worker-types.edit'); @endphp
                                 <div class="d-flex flex-wrap gap-1 mt-1">
                                     <button type="button"
                                             class="btn-policy-pill {{ $wt->select_shift_on_qr ? 'policy-on' : 'policy-off' }}"
@@ -918,7 +918,7 @@
                                 <span class="fw-bold text-secondary" style="font-size: 12.5px;">{{ $wt->pay_model_label }}</span>
                             </td>
                             <td>
-                                @if(auth()->user()->hasRole('Admin') || auth()->user()->can('worker-types.edit'))
+                                @if(auth()->user()->can('worker-types.edit'))
                                     <button type="button"
                                             class="{{ $wt->is_active ? 'status-badge-active' : 'status-badge-inactive' }} btn-toggle-wt"
                                             data-id="{{ $wt->id }}">
@@ -934,13 +934,13 @@
                             </td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
-                                    @if(auth()->user()->hasRole('Admin') || auth()->user()->can('worker-types.edit'))
+                                    @if(auth()->user()->can('worker-types.edit'))
                                         <a href="{{ route('worker-types.edit', $wt->id) }}" class="worker-btn-action wt-btn-edit">
                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                             <span>Redaktə</span>
                                         </a>
                                     @endif
-                                    @if(auth()->user()->hasRole('Admin') || auth()->user()->can('worker-types.delete'))
+                                    @if(auth()->user()->can('worker-types.delete'))
                                         <form action="{{ route('worker-types.destroy', $wt->id) }}" method="POST" class="m-0" onsubmit="return confirm('«{{ $wt->name }}» işçi tipini silmək istədiyinizdən əminsiniz?');">
                                             @csrf
                                             @method('DELETE')

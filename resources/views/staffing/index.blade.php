@@ -142,7 +142,9 @@
                             <th>Admin</th>
                             <th>Gün ərzində cəmi</th>
                             <th>Qüvvədədir</th>
-                            <th style="text-align: right;">Əməliyyat</th>
+                            @can('staffing.manage')
+                                <th style="text-align: right;">Əməliyyat</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody>
@@ -154,15 +156,17 @@
                                 <td>{{ $row['admins_per_branch'] }}</td>
                                 <td style="font-weight: 800; color: #107c41;">{{ $row['daily_total'] }}</td>
                                 <td style="color: #64748b; font-size: 12px;">{{ $row['effective_from'] ?: 'Standart' }}</td>
-                                <td style="text-align: right;">
-                                    <button
-                                        type="button"
-                                        class="sf-btn-edit"
-                                        onclick="fillStaffingForm({{ $row['games_count'] }}, {{ $row['base_actors'] }}, {{ $row['receptionists_per_shift'] }}, {{ $row['admins_per_branch'] }})"
-                                    >
-                                        Redaktə et
-                                    </button>
-                                </td>
+                                @can('staffing.manage')
+                                    <td style="text-align: right;">
+                                        <button
+                                            type="button"
+                                            class="sf-btn-edit"
+                                            onclick="fillStaffingForm({{ $row['games_count'] }}, {{ $row['base_actors'] }}, {{ $row['receptionists_per_shift'] }}, {{ $row['admins_per_branch'] }})"
+                                        >
+                                            Redaktə et
+                                        </button>
+                                    </td>
+                                @endcan
                             </tr>
                         @endforeach
                     </tbody>
@@ -170,6 +174,7 @@
             </div>
         </div>
 
+        @can('staffing.manage')
         <div class="sf-card" id="staffingFormCard">
             <div class="sf-card-head">
                 <h4 id="staffingFormTitle">Yeni qayda / versiya əlavə et</h4>
@@ -215,6 +220,7 @@
                 </form>
             </div>
         </div>
+        @endcan
     </div>
 
     @if($history->isNotEmpty())
@@ -233,7 +239,9 @@
                             <th>Resepşn</th>
                             <th>Kim əlavə edib</th>
                             <th>Qeyd</th>
-                            <th style="text-align: right;">Sil</th>
+                            @can('staffing.manage')
+                                <th style="text-align: right;">Sil</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody>
@@ -245,13 +253,15 @@
                                 <td style="font-weight: 700;">{{ $h->receptionists_per_shift }}</td>
                                 <td>{{ $h->createdBy?->name ?: 'Sistem' }}</td>
                                 <td style="color: #64748b;">{{ $h->note ?: '—' }}</td>
-                                <td style="text-align: right;">
-                                    <form method="POST" action="{{ route('staffing.destroy', $h) }}" onsubmit="return confirm('Bu versiyanı silmək istədiyinizə əminsiniz?');" style="display: inline;">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="sf-btn-del">Sil</button>
-                                    </form>
-                                </td>
+                                @can('staffing.manage')
+                                    <td style="text-align: right;">
+                                        <form method="POST" action="{{ route('staffing.destroy', $h) }}" onsubmit="return confirm('Bu versiyanı silmək istədiyinizə əminsiniz?');" style="display: inline;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="sf-btn-del">Sil</button>
+                                        </form>
+                                    </td>
+                                @endcan
                             </tr>
                         @endforeach
                     </tbody>

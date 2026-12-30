@@ -148,8 +148,7 @@ class HrDocumentController extends Controller
             ];
         }
 
-        $canManage = auth()->user()?->hasAnyRole(['Admin', 'HR'])
-            || auth()->user()?->can('hr-documents.create');
+        $canManage = auth()->user()?->can('hr-documents.create') || auth()->user()?->can('hr-documents.edit');
 
         return view('hr_documents.index', [
             'activeType' => $type,

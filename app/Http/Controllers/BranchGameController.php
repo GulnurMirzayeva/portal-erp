@@ -16,7 +16,7 @@ class BranchGameController extends Controller
     public function upsertProfile(Request $request, AttendanceBranch $branch, int $portalGameId): RedirectResponse
     {
         $user = $request->user();
-        if (!$user->can('games.manage') && !$user->hasAnyRole(['Admin', 'Owner', 'Director', 'BranchAdmin'])) {
+        if (!$user->can('games.manage')) {
             abort(403);
         }
 
@@ -58,7 +58,7 @@ class BranchGameController extends Controller
     public function storeMaintenanceLog(Request $request, AttendanceBranch $branch, int $portalGameId): RedirectResponse
     {
         $user = $request->user();
-        if (!$user->can('games.maintenance') && !$user->hasAnyRole(['Admin', 'Owner', 'BranchAdmin', 'Technician'])) {
+        if (!$user->can('games.maintenance')) {
             abort(403);
         }
 
@@ -104,7 +104,7 @@ class BranchGameController extends Controller
     public function resolveMaintenanceLog(Request $request, AttendanceBranch $branch, GameMaintenanceLog $log): RedirectResponse
     {
         $user = $request->user();
-        if (!$user->can('games.maintenance') && !$user->hasAnyRole(['Admin', 'Owner', 'BranchAdmin', 'Technician'])) {
+        if (!$user->can('games.maintenance')) {
             abort(403);
         }
 

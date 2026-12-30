@@ -31,12 +31,21 @@ class PermissionSeeder extends Seeder
             'expense-classifications.edit',
             'expense-classifications.delete',
 
-            // CRM
+            // CRM & Marketing Support
             'crm.view',
             'crm.create',
             'crm.edit',
             'crm.delete',
             'crm.export',
+            'crm.overview.view',
+            'crm.inquiries.view',
+            'crm.inquiries.edit',
+            'crm.inquiries.delete',
+            'crm.traffic.view',
+            'crm.traffic.edit',
+            'crm.yearly.view',
+            'crm.competitors.view',
+            'crm.competitors.edit',
 
             // İstifadəçilər və İşçilər
             'users.view',
@@ -80,6 +89,8 @@ class PermissionSeeder extends Seeder
             'attendance.manage-branches',
             'attendance.manage-workers',
             'attendance.manual-entry',
+            'attendance.settings.view',
+            'attendance.settings.edit',
 
             // --- TT §1–§6 ERP Modulu İcazələri ---
             // Filiallar
@@ -91,7 +102,8 @@ class PermissionSeeder extends Seeder
             'games.manage',
             'games.maintenance',
 
-            // Ştat Cədvəli (yalnız Sahibkar və Direktor)
+            // Ştat Cədvəli
+            'staffing.view',
             'staffing.manage',
 
             // Qrafik

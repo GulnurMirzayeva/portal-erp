@@ -111,8 +111,7 @@ class OrgStructureController extends Controller
         ];
 
         // Modal üçün işçi JSON xəritəsi
-        $canEditEmployees = $request->user()?->hasAnyRole(['Admin', 'HR'])
-            || $request->user()?->can('employees.edit');
+        $canEditEmployees = (bool) $request->user()?->can('employees.edit');
 
         $employeeDetailsMap = $activeEmployees->mapWithKeys(function (Employee $e) use ($canEditEmployees) {
             $primaryRole = $e->resolvedPrimaryRole();

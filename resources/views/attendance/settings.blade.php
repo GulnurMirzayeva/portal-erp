@@ -736,6 +736,7 @@
         </div>
 
         {{-- Aşağı Təsdiq Paneli --}}
+        @can('attendance.settings.edit')
         <div class="settings-bottom-bar">
             <div class="d-flex align-items-center gap-2 text-muted" style="font-size: 13px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#107c41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
@@ -751,6 +752,7 @@
                 </button>
             </div>
         </div>
+        @endcan
     </form>
 
 </div>

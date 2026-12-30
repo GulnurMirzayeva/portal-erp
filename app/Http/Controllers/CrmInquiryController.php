@@ -157,8 +157,8 @@ class CrmInquiryController extends Controller
             ];
         }
 
-        $canEdit = auth()->user()->can('crm.edit');
-        $canDelete = auth()->user()->can('crm.delete');
+        $canEdit = auth()->user()->can('crm.inquiries.edit');
+        $canDelete = auth()->user()->can('crm.inquiries.delete');
 
         return view('crm.inquiries.index', [
             'yearsData' => $yearsData,

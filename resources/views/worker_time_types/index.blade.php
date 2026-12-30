@@ -443,9 +443,9 @@
 
 @section('content')
 @php
-    $canManage = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('worker-time-types.create');
-    $canEdit = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('worker-time-types.edit');
-    $canDelete = auth()->user()->hasAnyRole(['Admin', 'HR']) || auth()->user()->can('worker-time-types.delete');
+    $canManage = auth()->user()->can('worker-time-types.create');
+    $canEdit = auth()->user()->can('worker-time-types.edit');
+    $canDelete = auth()->user()->can('worker-time-types.delete');
 @endphp
 
 <div class="att-wrapper">
