@@ -32,6 +32,8 @@
     .gm-st-preparing { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
     .gm-badge-extra { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
     .gm-badge-issue { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .gm-badge-primary { background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4; }
+    .gm-badge-linked { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
 
     .gm-plot { font-size: 12.5px; color: #64748b; margin: 0 0 12px 0; line-height: 1.5; }
     .gm-specs {
@@ -56,7 +58,13 @@
         <h3>{{ __('erp.branch_tabs.games') }}</h3>
         <p>Oyun kataloqu portal.land saytından avtomatik götürülür (təkrar daxil edilmir).</p>
     </div>
-    <span class="bp-pill bp-pill-gray">{{ $gamesList->count() }} oyun</span>
+    <span class="bp-pill bp-pill-gray">
+        @if(($roomSummary['linked_games_count'] ?? 0) > 0)
+            {{ $gamesList->count() }} oyun ({{ $roomSummary['physical_rooms_count'] }} fiziki otaq)
+        @else
+            {{ $gamesList->count() }} oyun
+        @endif
+    </span>
 </div>
 
 @if($gamesList->isEmpty())
@@ -82,6 +90,7 @@
                     default => 'gm-st-preparing',
                 };
                 $openIssues = $prof ? $prof->maintenanceLogs->where('status', '!=', 'resolved')->count() : 0;
+                $roomInfo = $roomSummary['room_map'][$gid] ?? null;
             @endphp
 
             <div class="gm-card">
@@ -99,6 +108,17 @@
                             <div class="gm-title-wrap">
                                 <h4 class="gm-title">{{ $gameName }}</h4>
                                 <span class="gm-badge {{ $statusClass }}">{{ __('erp.game_statuses.' . $status) }}</span>
+                                @if($roomInfo && ($roomInfo['group_size'] ?? 1) > 1)
+                                    @if($roomInfo['is_primary'])
+                                        <span class="gm-badge gm-badge-primary" title="Bu otaqdakı əlaqəli oyunlar ştatda 1 fiziki otaq kimi sayılır">
+                                            Əsas oyun · eyni otaq: {{ implode(', ', $roomInfo['peer_names']) }}
+                                        </span>
+                                    @else
+                                        <span class="gm-badge gm-badge-linked" title="Eyni kvest otağı olduğu üçün ştat hesabında ayrı oyun kimi sayılmır">
+                                            Əlaqəli oyun ({{ $roomInfo['primary_game_name'] }}) · ştatda ayrı sayılmır
+                                        </span>
+                                    @endif
+                                @endif
                                 @if(($prof?->extra_actors_count ?? 0) > 0)
                                     <span class="gm-badge gm-badge-extra">Ştata əlavə aktyor: +{{ $prof->extra_actors_count }}</span>
                                 @endif

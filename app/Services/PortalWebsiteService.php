@@ -12,6 +12,7 @@ class PortalWebsiteService
 {
     protected string $baseUrl;
     protected string $apiToken;
+    protected ?array $catalogGamesCache = null;
 
     public function __construct()
     {
@@ -470,13 +471,31 @@ class PortalWebsiteService
                 ->orderBy('name')
                 ->get();
 
-            return $games->map(function ($g) {
+            // Əlaqəli oyunları (eyni kvest otağı) game_related_games cədvəlindən çəkirik
+            $relatedMap = [];
+            try {
+                $links = DB::connection('portal_website')->table('game_related_games')->get(['game_id', 'related_game_id']);
+                foreach ($links as $lnk) {
+                    $g1 = (int) $lnk->game_id;
+                    $g2 = (int) $lnk->related_game_id;
+                    if ($g1 > 0 && $g2 > 0 && $g1 !== $g2) {
+                        $relatedMap[$g1][] = $g2;
+                        $relatedMap[$g2][] = $g1;
+                    }
+                }
+            } catch (Exception $e) {
+                // Cədvəl yoxdursa boş saxlayırıq
+            }
+
+            return $games->map(function ($g) use ($relatedMap) {
+                $gid = (int) $g->id;
                 return [
-                    'id' => (int) $g->id,
+                    'id' => $gid,
                     'branch_id' => (int) $g->branch_id,
                     'name' => $g->name,
                     'branch_name' => $g->branch_name ?? 'Ümumi',
                     'label' => trim(($g->name ?? '') . (!empty($g->branch_name) ? " ({$g->branch_name})" : '')),
+                    'related_game_ids' => array_values(array_unique($relatedMap[$gid] ?? [])),
                 ];
             })->values()->all();
         } catch (Exception $e) {
@@ -486,37 +505,38 @@ class PortalWebsiteService
     }
 
     /**
-     * TT §2.3 — portal.land /api/erp/games kataloqundan tam oyun siyahısını çəkir.
+     * TT §2.3 — portal.land /api/erp/games kataloqundan tam oyun siyahısını çəkir (sorğu ərzində cache-lənir).
      */
     public function getCatalogGames(?int $portalBranchId = null): array
     {
-        $params = [];
-        if ($portalBranchId) {
-            $params['branch_id'] = $portalBranchId;
-        }
+        if ($this->catalogGamesCache === null) {
+            $fetched = null;
+            try {
+                $response = Http::timeout(8)
+                    ->withHeaders([
+                        'X-ERP-API-KEY' => $this->apiToken,
+                        'Accept' => 'application/json',
+                    ])
+                    ->get("{$this->baseUrl}/api/erp/games");
 
-        try {
-            $response = Http::timeout(8)
-                ->withHeaders([
-                    'X-ERP-API-KEY' => $this->apiToken,
-                    'Accept' => 'application/json',
-                ])
-                ->get("{$this->baseUrl}/api/erp/games", $params);
-
-            if ($response->successful()) {
-                return $response->json('games', []);
+                if ($response->successful()) {
+                    $fetched = $response->json('games', []);
+                }
+            } catch (Exception $e) {
+                Log::warning("PortalWebsite getCatalogGames API failed: " . $e->getMessage());
             }
-        } catch (Exception $e) {
-            Log::warning("PortalWebsite getCatalogGames API failed: " . $e->getMessage());
+
+            $this->catalogGamesCache = is_array($fetched) ? $fetched : $this->getAllGames();
         }
 
-        // Offline / API cavab vermədikdə sadə DB fallback
-        $all = $this->getAllGames();
         if ($portalBranchId) {
-            return array_values(array_filter($all, fn ($g) => (int) ($g['branch_id'] ?? 0) === $portalBranchId));
+            return array_values(array_filter(
+                $this->catalogGamesCache,
+                fn ($g) => (int) ($g['branch_id'] ?? 0) === $portalBranchId
+            ));
         }
 
-        return $all;
+        return $this->catalogGamesCache;
     }
 
     /**

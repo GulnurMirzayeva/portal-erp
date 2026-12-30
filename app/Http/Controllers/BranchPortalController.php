@@ -85,6 +85,8 @@ class BranchPortalController extends Controller
             return [
                 'branch' => $branch,
                 'games_count' => $gamesCount,
+                'total_games_count' => (int) ($staffing['total_games_count'] ?? $gamesCount),
+                'linked_games_count' => (int) ($staffing['linked_games_count'] ?? 0),
                 'checked_in_count' => $checkedInCount,
                 'required_count' => $requiredPerShift,
                 'indicator' => $indicator,
@@ -125,10 +127,12 @@ class BranchPortalController extends Controller
             : collect();
 
         $gamesList = collect();
+        $roomSummary = null;
         if ($activeTab === 'games') {
             $catalogGames = $branch->portal_branch_id
                 ? $this->portalService->getCatalogGames((int) $branch->portal_branch_id)
                 : [];
+            $roomSummary = $this->staffingService->resolveRoomSummaryForBranch($branch, $catalogGames);
 
             $profiles = GameErpProfile::with(['maintenanceLogs.reportedBy', 'maintenanceLogs.resolvedBy'])
                 ->where('attendance_branch_id', $branch->id)
@@ -186,6 +190,7 @@ class BranchPortalController extends Controller
             'canManageGames' => $user->can('games.manage'),
             'canLogMaintenance' => $user->can('games.maintenance'),
             'gamesList' => $gamesList,
+            'roomSummary' => $roomSummary,
             'structureData' => $structureData,
             'selectedDate' => $selectedDate,
             'hrUsers' => $hrUsers,

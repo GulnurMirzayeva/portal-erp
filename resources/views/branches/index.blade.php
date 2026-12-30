@@ -226,7 +226,13 @@
                     <div class="br-card-body">
                         <div class="br-card-head">
                             <h3 class="br-card-name">{{ $b->name }}</h3>
-                            <span class="br-games-pill">{{ $card['games_count'] }} oyun</span>
+                            <span class="br-games-pill" title="{{ ($card['linked_games_count'] ?? 0) > 0 ? 'Ştat fiziki otaq (əsas oyun) sayına görə hesablanır' : '' }}">
+                                @if(($card['linked_games_count'] ?? 0) > 0)
+                                    {{ $card['games_count'] }} otaq ({{ $card['total_games_count'] }} oyun)
+                                @else
+                                    {{ $card['games_count'] }} oyun
+                                @endif
+                            </span>
                         </div>
                         <p class="br-card-addr">{{ $b->address ?: 'Ünvan qeyd edilməyib' }}</p>
 

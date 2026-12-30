@@ -97,7 +97,12 @@
     <div>
         <h3>{{ __('erp.branch_tabs.structure') }}</h3>
         <p>
-            {{ $st['active_games_count'] }} işləyən oyun · Hər növbədə <strong>{{ $st['actors_per_shift'] }} aktyor</strong>
+            @if(($st['linked_games_count'] ?? 0) > 0)
+                {{ $st['active_games_count'] }} fiziki otaq ({{ $st['total_games_count'] }} oyun)
+            @else
+                {{ $st['active_games_count'] }} işləyən oyun
+            @endif
+            · Hər növbədə <strong>{{ $st['actors_per_shift'] }} aktyor</strong>
             @if($st['extra_actors_per_shift'] > 0)
                 ({{ $st['base_actors_per_shift'] }} + {{ $st['extra_actors_per_shift'] }} əlavə)
             @endif
