@@ -174,6 +174,7 @@
                             <span class="sub-bullet"></span> Trafik və Sosial Media
                         </a>
                     </li>
+                    @if(auth()->user()->hasAnyRole(['Admin', 'Owner', 'Director']))
                     <li>
                         <a href="{{ route('crm.traffic.yearly') }}" class="{{ request()->routeIs('crm.traffic.yearly') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> İllik Trafik Müqayisəsi
@@ -184,6 +185,7 @@
                             <span class="sub-bullet"></span> Rəqib Analizi
                         </a>
                     </li>
+                    @endif
                 </ul>
             </li>
             @endcan

@@ -130,7 +130,6 @@ Route::middleware('auth')->group(function () {
 
         // Trafik və Sosial Media (6 Qrafik və Gündəlik Qeydiyyat)
         Route::get('/crm/traffic', [CrmTrafficController::class, 'index'])->name('crm.traffic.index');
-        Route::get('/crm/traffic/yearly', [CrmTrafficController::class, 'yearly'])->name('crm.traffic.yearly');
         Route::post('/crm/traffic/save', [CrmTrafficController::class, 'save'])
             ->middleware('permission:crm.edit')
             ->name('crm.traffic.save');
@@ -138,26 +137,30 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:crm.edit')
             ->name('crm.traffic.saveRow');
 
-        // Rəqib Analizi (Qiymətlər və Sosial Şəbəkələr — Excel cədvəlləri)
-        Route::get('/crm/competitors', [CompetitorAnalysisController::class, 'index'])->name('crm.competitors.index');
-        Route::post('/crm/competitors/price-cell', [CompetitorAnalysisController::class, 'savePriceCell'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.savePriceCell');
-        Route::post('/crm/competitors/social-cell', [CompetitorAnalysisController::class, 'saveSocialCell'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.saveSocialCell');
-        Route::post('/crm/competitors/price-item', [CompetitorAnalysisController::class, 'storePriceItem'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.storePriceItem');
-        Route::delete('/crm/competitors/price-item/{id}', [CompetitorAnalysisController::class, 'destroyPriceItem'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.destroyPriceItem');
-        Route::post('/crm/competitors/social-company', [CompetitorAnalysisController::class, 'storeSocialCompany'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.storeSocialCompany');
-        Route::delete('/crm/competitors/social-account/{id}', [CompetitorAnalysisController::class, 'destroySocialAccount'])
-            ->middleware('permission:crm.edit')
-            ->name('crm.competitors.destroySocialAccount');
+        // Yalnız Admin, Owner və Director üçün: İllik Trafik Müqayisəsi və Rəqib Analizi
+        Route::middleware('role:Admin|Owner|Director')->group(function () {
+            Route::get('/crm/traffic/yearly', [CrmTrafficController::class, 'yearly'])->name('crm.traffic.yearly');
+
+            Route::get('/crm/competitors', [CompetitorAnalysisController::class, 'index'])->name('crm.competitors.index');
+            Route::post('/crm/competitors/price-cell', [CompetitorAnalysisController::class, 'savePriceCell'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.savePriceCell');
+            Route::post('/crm/competitors/social-cell', [CompetitorAnalysisController::class, 'saveSocialCell'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.saveSocialCell');
+            Route::post('/crm/competitors/price-item', [CompetitorAnalysisController::class, 'storePriceItem'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.storePriceItem');
+            Route::delete('/crm/competitors/price-item/{id}', [CompetitorAnalysisController::class, 'destroyPriceItem'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.destroyPriceItem');
+            Route::post('/crm/competitors/social-company', [CompetitorAnalysisController::class, 'storeSocialCompany'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.storeSocialCompany');
+            Route::delete('/crm/competitors/social-account/{id}', [CompetitorAnalysisController::class, 'destroySocialAccount'])
+                ->middleware('permission:crm.edit')
+                ->name('crm.competitors.destroySocialAccount');
+        });
     });
 
     // Mühasibatlıq: Elektron Qaimələr
