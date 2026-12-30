@@ -54,6 +54,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseClassificationController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\HrDocumentController;
+use App\Http\Controllers\HrStaffingReportController;
 use App\Http\Controllers\OrgStructureController;
 use App\Http\Controllers\StaffingRuleController;
 use App\Http\Controllers\TabelController;
@@ -281,6 +282,19 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{workerTimeType}', [WorkerTimeTypeController::class, 'destroy'])
             ->middleware('role_or_permission:Admin|HR|worker-time-types.delete')
             ->name('destroy');
+    });
+
+    // HR & İşçilər: Aylıq Ştat və Vakansiya Cədvəli (Filiallar × Aylar)
+    Route::prefix('hr/staffing-report')->name('hr-staffing.')->group(function () {
+        Route::get('/', [HrStaffingReportController::class, 'index'])
+            ->middleware('role_or_permission:Admin|Owner|Director|HR|employees.view')
+            ->name('index');
+        Route::post('/plan', [HrStaffingReportController::class, 'savePlan'])
+            ->middleware('role_or_permission:Admin|Owner|Director|HR|employees.edit|staffing.manage')
+            ->name('save-plan');
+        Route::get('/export', [HrStaffingReportController::class, 'export'])
+            ->middleware('role_or_permission:Admin|Owner|Director|HR|employees.view')
+            ->name('export');
     });
 
     // HR & İşçilər: Aylıq və Gündəlik Tabel

@@ -238,12 +238,12 @@
             @endif
 
             {{-- HR / İşçilər Modulu --}}
-            @if(auth()->user()->hasAnyRole(['Admin', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view') || auth()->user()->can('hr-documents.view'))
+            @if(auth()->user()->hasAnyRole(['Admin', 'Owner', 'Director', 'HR']) || auth()->user()->can('worker-types.view') || auth()->user()->can('worker-time-types.view') || auth()->user()->can('tabel.view') || auth()->user()->can('structure.view') || auth()->user()->can('employees.view') || auth()->user()->can('hr-documents.view'))
             @php
                 $isEmployeesSubActive = request()->routeIs('employees.*') || request()->routeIs('worker-types.*') || request()->routeIs('worker-time-types.*');
                 $isDocumentsSubActive = request()->routeIs('hr-documents.*');
                 $activeDocType = request()->query('type', 'explanation');
-                $isHrActive = request()->routeIs('structure.*') || $isEmployeesSubActive || request()->routeIs('tabel.*') || $isDocumentsSubActive;
+                $isHrActive = request()->routeIs('structure.*') || request()->routeIs('hr-staffing.*') || $isEmployeesSubActive || request()->routeIs('tabel.*') || $isDocumentsSubActive;
             @endphp
             <li class="{{ $isHrActive ? 'mm-active' : '' }}">
                 <a href="javascript:void(0);" class="waves-effect has-arrow {{ $isHrActive ? 'active' : '' }}" data-toggle="sub-menu" data-target="#menuHr" title="HR / İşçilər">
@@ -263,6 +263,13 @@
                     <li>
                         <a href="{{ route('structure.index') }}" class="{{ request()->routeIs('structure.*') ? 'active' : '' }}">
                             <span class="sub-bullet"></span> Struktur
+                        </a>
+                    </li>
+
+                    {{-- 1b. Aylıq Ştat Cədvəli (Filiallar × Aylar) --}}
+                    <li>
+                        <a href="{{ route('hr-staffing.index') }}" class="{{ request()->routeIs('hr-staffing.*') ? 'active' : '' }}">
+                            <span class="sub-bullet"></span> Aylıq Ştat Cədvəli
                         </a>
                     </li>
 
