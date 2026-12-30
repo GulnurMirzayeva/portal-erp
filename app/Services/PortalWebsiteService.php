@@ -540,6 +540,98 @@ class PortalWebsiteService
     }
 
     /**
+     * TT §3.2 — Bayram günlərini portal.land-dən əldə edir (API + DB fallback).
+     */
+    public function getHolidays(?int $year = null): array
+    {
+        $params = $year ? ['year' => $year] : [];
+
+        try {
+            $response = Http::timeout(6)
+                ->withHeaders([
+                    'X-ERP-API-KEY' => $this->apiToken,
+                    'Accept' => 'application/json',
+                ])
+                ->get("{$this->baseUrl}/api/erp/holidays", $params);
+
+            if ($response->successful()) {
+                return $response->json('holidays', []);
+            }
+        } catch (Exception $e) {
+            Log::warning("PortalWebsite getHolidays API failed: " . $e->getMessage());
+        }
+
+        try {
+            $query = DB::connection('portal_website')->table('holiday_days')
+                ->leftJoin('holiday_day_translations', function ($join) {
+                    $join->on('holiday_days.id', '=', 'holiday_day_translations.holiday_day_id')
+                        ->where('holiday_day_translations.locale', '=', 'az');
+                })
+                ->select([
+                    'holiday_days.id',
+                    'holiday_days.start_date',
+                    'holiday_days.end_date',
+                    'holiday_days.color',
+                    'holiday_day_translations.name as name_az',
+                ])
+                ->orderBy('holiday_days.start_date');
+
+            if ($year) {
+                $query->whereYear('holiday_days.start_date', $year);
+            }
+
+            return $query->get()->map(fn ($h) => [
+                'id' => (int) $h->id,
+                'name' => $h->name_az ?: 'Bayram',
+                'name_az' => $h->name_az ?: 'Bayram',
+                'name_ru' => $h->name_az ?: 'Bayram',
+                'start_date' => $h->start_date,
+                'end_date' => $h->end_date,
+                'color' => $h->color ?: '#107c41',
+            ])->all();
+        } catch (Exception $e) {
+            Log::warning("PortalWebsite getHolidays DB fallback failed: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * TT §3.2 & §4.1 — Verilmiş filial və tarix üçün son komandanın bitmə saatını qaytarır.
+     */
+    public function getBranchLastGame(int $portalBranchId, string $date): array
+    {
+        $default = [
+            'has_games' => false,
+            'last_game_start' => null,
+            'last_game_end' => null,
+            'last_game_end_datetime' => null,
+            'default_shift_end' => '23:15',
+            'effective_shift_end' => '23:15',
+            'effective_shift_end_datetime' => "{$date} 23:15:00",
+        ];
+
+        try {
+            $response = Http::timeout(6)
+                ->withHeaders([
+                    'X-ERP-API-KEY' => $this->apiToken,
+                    'Accept' => 'application/json',
+                ])
+                ->get("{$this->baseUrl}/api/erp/branch-last-game", [
+                    'branch_id' => $portalBranchId,
+                    'date' => $date,
+                ]);
+
+            if ($response->successful()) {
+                return array_merge($default, $response->json());
+            }
+        } catch (Exception $e) {
+            Log::warning("PortalWebsite getBranchLastGame API failed: " . $e->getMessage());
+        }
+
+        return $default;
+    }
+
+    /**
      * Xərclər hesabatını əldə edir (API + Direct DB fallback).
      */
     public function getExpensesReport(array $filters = []): array
