@@ -41,6 +41,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceScanController;
 use App\Http\Controllers\BranchGameController;
 use App\Http\Controllers\BranchPortalController;
+use App\Http\Controllers\BranchScheduleController;
 use App\Http\Controllers\CrmController;
 use App\Http\Controllers\CrmInquiryController;
 use App\Http\Controllers\CrmTrafficController;
@@ -94,6 +95,17 @@ Route::middleware('auth')->group(function () {
         Route::patch('/{branch}/maintenance/{log}/resolve', [BranchGameController::class, 'resolveMaintenanceLog'])
             ->middleware(['branch.access:branch', 'permission:games.maintenance'])
             ->name('games.maintenance.resolve');
+
+        // TT §3.3 — Həftəlik / Aylıq Qrafik və Əvəzetmə
+        Route::post('/{branch}/schedule/cell', [BranchScheduleController::class, 'saveCell'])
+            ->middleware(['branch.access:branch', 'permission:schedule.edit'])
+            ->name('schedule.save-cell');
+        Route::post('/{branch}/schedule/substitute', [BranchScheduleController::class, 'addSubstitute'])
+            ->middleware(['branch.access:branch', 'permission:schedule.edit'])
+            ->name('schedule.substitute');
+        Route::patch('/{branch}/schedule/{schedule}/approval', [BranchScheduleController::class, 'updateApproval'])
+            ->middleware(['branch.access:branch', 'permission:schedule.edit'])
+            ->name('schedule.approval');
     });
 
     // TT §3.1 — Versiyalı Ştat Cədvəli (Owner & HR tam, Director yalnız baxış)

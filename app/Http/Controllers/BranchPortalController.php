@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AttendanceBranch;
 use App\Models\AttendanceLog;
 use App\Models\Employee;
+use App\Models\EmployeeSchedule;
 use App\Models\GameErpProfile;
 use App\Models\User;
 use App\Services\BranchStructureService;
@@ -182,6 +183,11 @@ class BranchPortalController extends Controller
             $structureData = $this->structureService->build($branch, $parsedDate, $catalogGamesCount);
         }
 
+        $scheduleData = null;
+        if ($activeTab === 'schedule') {
+            $scheduleData = $this->buildScheduleData($branch, $request);
+        }
+
         return view('branches.show', [
             'branch' => $branch,
             'visibleTabs' => $visibleTabs,
@@ -189,13 +195,145 @@ class BranchPortalController extends Controller
             'canManagePassport' => $canManagePassport,
             'canManageGames' => $user->can('games.manage'),
             'canLogMaintenance' => $user->can('games.maintenance'),
+            'canEditSchedule' => $user->can('schedule.edit') || $user->hasAnyRole(['Admin', 'Owner', 'Director', 'Curator', 'BranchAdmin']),
             'gamesList' => $gamesList,
             'roomSummary' => $roomSummary,
             'structureData' => $structureData,
+            'scheduleData' => $scheduleData,
             'selectedDate' => $selectedDate,
             'hrUsers' => $hrUsers,
             'employees' => $employees,
         ]);
+    }
+
+    private function buildScheduleData(AttendanceBranch $branch, Request $request): array
+    {
+        $mode = $request->query('mode', 'week') === 'month' ? 'month' : 'week';
+
+        try {
+            $anchor = $request->filled('start')
+                ? Carbon::parse((string) $request->query('start'))
+                : Carbon::today();
+        } catch (\Throwable) {
+            $anchor = Carbon::today();
+        }
+
+        if ($mode === 'month') {
+            $start = $anchor->copy()->startOfMonth();
+            $end = $anchor->copy()->endOfMonth();
+            $prevStart = $start->copy()->subMonth()->toDateString();
+            $nextStart = $start->copy()->addMonth()->toDateString();
+            $rangeLabel = $start->translatedFormat('F Y');
+        } else {
+            $start = $anchor->copy()->startOfWeek(Carbon::MONDAY);
+            $end = $start->copy()->addDays(6);
+            $prevStart = $start->copy()->subWeek()->toDateString();
+            $nextStart = $start->copy()->addWeek()->toDateString();
+            $rangeLabel = $start->format('d.m.Y') . ' – ' . $end->format('d.m.Y');
+        }
+
+        // Bayram günlərini xəritələyirik
+        $holidayMap = [];
+        try {
+            foreach ($this->portalService->getHolidays((int) $start->year) as $h) {
+                if (empty($h['start_date'])) {
+                    continue;
+                }
+                $hs = Carbon::parse($h['start_date']);
+                $he = !empty($h['end_date']) ? Carbon::parse($h['end_date']) : $hs->copy();
+                for ($c = $hs->copy(); $c->lte($he); $c->addDay()) {
+                    $holidayMap[$c->toDateString()] = $h['name_az'] ?? $h['name'] ?? 'Bayram';
+                }
+            }
+        } catch (\Throwable) {
+            // ignore
+        }
+
+        $dowShort = [1 => 'B.e', 2 => 'Ç.a', 3 => 'Ç', 4 => 'C.a', 5 => 'C', 6 => 'Ş', 7 => 'B'];
+        $days = [];
+        $todayStr = Carbon::today()->toDateString();
+        for ($d = $start->copy(); $d->lte($end); $d->addDay()) {
+            $ds = $d->toDateString();
+            $days[] = [
+                'date' => $ds,
+                'day_num' => $d->format('d'),
+                'dow' => $dowShort[$d->dayOfWeekIso] ?? $d->format('D'),
+                'label' => $d->format('d.m.Y') . ' (' . ($dowShort[$d->dayOfWeekIso] ?? '') . ')',
+                'is_weekend' => $d->isWeekend(),
+                'is_holiday' => isset($holidayMap[$ds]),
+                'holiday_name' => $holidayMap[$ds] ?? null,
+                'is_today' => $ds === $todayStr,
+            ];
+        }
+
+        // Filialın aktiv əməkdaşları
+        $branchEmployees = Employee::with('workerTypes')
+            ->whereHas('branches', fn ($q) => $q->where('attendance_branches.id', $branch->id))
+            ->whereNotIn('status', [Employee::STATUS_DISMISSED, Employee::STATUS_INACTIVE])
+            ->orderBy('full_name')
+            ->get();
+        $branchEmpIds = $branchEmployees->pluck('id')->all();
+
+        // Həmin tarix aralığında bu filialın bütün qrafik qeydləri (əvəzedicilər daxil)
+        $schedules = EmployeeSchedule::with('employee.workerTypes')
+            ->where('attendance_branch_id', $branch->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->get();
+
+        $cellsByEmp = [];
+        $externalEmployees = collect();
+        foreach ($schedules as $s) {
+            $dateKey = $s->date instanceof Carbon ? $s->date->toDateString() : substr((string) $s->date, 0, 10);
+            $cellsByEmp[$s->employee_id][$dateKey] = $s;
+
+            if (!in_array((int) $s->employee_id, $branchEmpIds, true) && $s->employee && !$externalEmployees->contains('id', $s->employee_id)) {
+                $externalEmployees->push($s->employee);
+            }
+        }
+
+        $detectSlot = function (Employee $emp): string {
+            $primary = $emp->resolvedPrimaryRole();
+            $slug = mb_strtolower((string) ($primary?->slug ?? ''));
+            $name = mb_strtolower((string) ($primary?->name ?? ''));
+            return ($primary?->sale_slot_key === 'receptionists' || str_contains($slug, 'resep') || str_contains($name, 'resep'))
+                ? EmployeeSchedule::ROLE_RECEPTION
+                : EmployeeSchedule::ROLE_ACTOR;
+        };
+
+        $rows = [];
+        foreach ($branchEmployees as $emp) {
+            $rows[] = [
+                'employee' => $emp,
+                'is_external' => false,
+                'default_role_slot' => $detectSlot($emp),
+                'cells' => $cellsByEmp[$emp->id] ?? [],
+            ];
+        }
+        foreach ($externalEmployees as $emp) {
+            $rows[] = [
+                'employee' => $emp,
+                'is_external' => true,
+                'default_role_slot' => $detectSlot($emp),
+                'cells' => $cellsByEmp[$emp->id] ?? [],
+            ];
+        }
+
+        // Başqa filiallardan əvəzedici namizədlər
+        $substituteCandidates = Employee::whereNotIn('status', [Employee::STATUS_DISMISSED, Employee::STATUS_INACTIVE])
+            ->whereNotIn('id', $branchEmpIds)
+            ->orderBy('full_name')
+            ->get(['id', 'full_name']);
+
+        return [
+            'mode' => $mode,
+            'start_date' => $start->toDateString(),
+            'prev_start' => $prevStart,
+            'next_start' => $nextStart,
+            'range_label' => $rangeLabel,
+            'days' => $days,
+            'rows' => $rows,
+            'substitute_candidates' => $substituteCandidates,
+        ];
     }
 
     /**

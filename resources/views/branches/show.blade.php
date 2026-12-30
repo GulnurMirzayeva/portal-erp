@@ -297,9 +297,7 @@
         @elseif($activeTab === 'structure')
             @include('branches.partials.tab_structure')
         @elseif($activeTab === 'schedule')
-            <div class="bp-placeholder">
-                <strong>{{ __('erp.branch_tabs.schedule') }}</strong> — Mərhələ 2 (Addım 2.2) həftəlik/aylıq qrafik modulu burada açılacaq.
-            </div>
+            @include('branches.partials.tab_schedule')
         @elseif($activeTab === 'tabel')
             <div class="bp-placeholder">
                 <strong>{{ __('erp.branch_tabs.tabel') }}</strong> —

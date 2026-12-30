@@ -62,9 +62,17 @@ class BranchStructureService
         ];
 
         $assignedIdsInShift = [];
+        $scheduledAdminCard = null;
 
         // 1. Qrafikdən gələn təyinatları bölüşdürürük
         foreach ($schedules as $sched) {
+            if ($sched->approval_status === EmployeeSchedule::APPROVAL_REJECTED) {
+                continue;
+            }
+            if ($sched->shift_number === null && mb_strtolower((string) $sched->status_code) === 'off') {
+                continue;
+            }
+
             $emp = $sched->employee;
             if (!$emp) {
                 continue;
@@ -80,12 +88,29 @@ class BranchStructureService
                 continue;
             }
 
-            $shiftNum = $this->detectShiftNumber($sched->timeType?->name, $sched->timeType?->start_time, $branch->shift_boundary_time ?: '17:00');
-            $roleSlot = $this->detectRoleSlot($emp);
-
             $card = $this->formatPersonCard($emp, $attendanceByEmployee[$emp->id] ?? null, $sched->status_code);
-            $shiftCandidates[$shiftNum][$roleSlot]->push($card);
-            $assignedIdsInShift[$emp->id . '_' . $shiftNum] = true;
+            $card['is_branch_admin'] = (bool) $sched->is_branch_admin;
+            $card['is_substitution'] = (bool) $sched->is_substitution;
+            $card['is_double_shift'] = (bool) ($sched->is_double_shift || $sched->shift_number === EmployeeSchedule::SHIFT_DOUBLE);
+
+            if ($sched->is_branch_admin) {
+                $scheduledAdminCard = $card;
+            }
+
+            $roleSlot = $sched->role_slot ?: $this->detectRoleSlot($emp);
+            $targetShifts = [];
+            if ($sched->shift_number === EmployeeSchedule::SHIFT_DOUBLE || $sched->is_double_shift) {
+                $targetShifts = [1, 2];
+            } elseif (in_array($sched->shift_number, [1, 2], true)) {
+                $targetShifts = [$sched->shift_number];
+            } else {
+                $targetShifts = [$this->detectShiftNumber($sched->timeType?->name, $sched->timeType?->start_time, $branch->shift_boundary_time ?: '17:00')];
+            }
+
+            foreach ($targetShifts as $shiftNum) {
+                $shiftCandidates[$shiftNum][$roleSlot]->push($card);
+                $assignedIdsInShift[$emp->id . '_' . $shiftNum] = true;
+            }
         }
 
         // 2. Qrafikdə olmayan, amma həmin gün QR ilə giriş etmiş əməkdaşları əlavə edirik
@@ -156,7 +181,7 @@ class BranchStructureService
             'date' => $dateStr,
             'staffing' => $staffing,
             'curator' => $branch->curator ? $this->formatPersonCard($branch->curator, $attendanceByEmployee[$branch->curator->id] ?? null) : null,
-            'branch_admin' => $branch->branchAdmin ? $this->formatPersonCard($branch->branchAdmin, $attendanceByEmployee[$branch->branchAdmin->id] ?? null) : null,
+            'branch_admin' => $scheduledAdminCard ?: ($branch->branchAdmin ? $this->formatPersonCard($branch->branchAdmin, $attendanceByEmployee[$branch->branchAdmin->id] ?? null) : null),
             'shifts' => $shifts,
             'non_shift_staff' => $nonShiftStaff->values(),
             'interns' => $interns->values(),
